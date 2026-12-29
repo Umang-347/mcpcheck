@@ -1,0 +1,67 @@
+name: mcpcheck
+description: Audit an MCP server and publish its trust score as a badge, JSON/SARIF report, and job summary.
+author: Umang Gupta
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  target:
+    description: Command that launches the MCP server over stdio (e.g. "node dist/server.js") or an http(s) MCP URL
+    required: true
+  transport:
+    description: Transport to use (auto, stdio, http, sse)
+    required: false
+    default: auto
+  headers:
+    description: Extra curl-style flags passed through to mcpcheck (e.g. "--header \"Authorization: Bearer $TOKEN\"")
+    required: false
+    default: ""
+  fail-on:
+    description: Fail the job when findings at this severity or higher exist (error, warn, info, none)
+    required: false
+    default: error
+  fail-under:
+    description: Fail the job when the score is below this number (0-100). Leave empty to disable.
+    required: false
+    default: ""
+  badge-path:
+    description: Where to write the SVG badge
+    required: false
+    default: mcpcheck-badge.svg
+  report-path:
+    description: Where to write the JSON report
+    required: false
+    default: mcpcheck-report.json
+  sarif-path:
+    description: Where to write the SARIF report
+    required: false
+    default: mcpcheck-report.sarif
+  version:
+    description: mcpcheck version to run
+    required: false
+    default: latest
+
+runs:
+  using: composite
+  steps:
+    - name: Run mcpcheck
+      shell: bash
+      run: |
+        set +e
+        fail_under="${{ inputs.fail-under }}"
+        extra=()
+        if [ -n "$fail_under" ]; then extra+=(--fail-under "$fail_under"); fi
+        npx -y "mcpcheck@${{ inputs.version }}" ${{ inputs.target }} \
+          --transport "${{ inputs.transport }}" \
+          --fail-on "${{ inputs.fail-on }}" \
+          "${extra[@]}" \
+          --badge-file "${{ inputs.badge-path }}" \
+          --json-file "${{ inputs.report-path }}" \
+          --sarif-file "${{ inputs.sarif-path }}" \
+          --markdown-file "mcpcheck-report.md"
+        code=$?
+        if [ -f mcpcheck-report.md ]; then
+          cat mcpcheck-report.md >> "$GITHUB_STEP_SUMMARY"
+        fi
+        exit $code

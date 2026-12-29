@@ -90,4 +90,27 @@ export const protocolRules: Rule[] = [
       return hits;
     },
   },
+  {
+    id: "MCP106",
+    title: "server-metadata",
+    severity: "info",
+    category: "protocol",
+    description: "The server should describe itself with a title or description in serverInfo.",
+    help: "In the initialize result, add `title` and `description` (and optionally `websiteUrl`) to `serverInfo` so clients and directories can present your server.",
+    check(snapshot) {
+      const info = snapshot.serverInfo;
+      if (!info) return [];
+      const title = typeof info.title === "string" ? info.title.trim() : "";
+      const description = typeof info.description === "string" ? info.description.trim() : "";
+      if (!title && !description) {
+        return [
+          {
+            message: "serverInfo has neither a title nor a description",
+            help: "Add `title` and `description` to serverInfo (MCP 2025-06-18+), e.g. { name: \"my-server\", version: \"1.0.0\", title: \"My Server\" }.",
+          },
+        ];
+      }
+      return [];
+    },
+  },
 ];

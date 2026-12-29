@@ -16,8 +16,8 @@ const cap = (text: string): string => text.charAt(0).toUpperCase() + text.slice(
 const lines: string[] = [];
 lines.push("# mcpcheck rules");
 lines.push("");
-lines.push("`mcpcheck` connects to an MCP server, reads only its **declarations** (initialize, `tools/list`,");
-lines.push("`resources/list`, `prompts/list` — tools are never executed), and applies the rules below.");
+lines.push(`\`mcpcheck\` connects to an MCP server, reads only its **declarations** (initialize, \`tools/list\`,`);
+lines.push(`\`resources/list\`, \`prompts/list\` — tools are never executed), and applies the **${RULES.length} rules** below.`);
 lines.push("");
 lines.push("Every rule fires at most once per audit for scoring purposes, no matter how many findings it produces.");
 lines.push("");
@@ -29,7 +29,8 @@ lines.push(`| error | -${PENALTIES.error} |`);
 lines.push(`| warn | -${PENALTIES.warn} |`);
 lines.push(`| info | -${PENALTIES.info} |`);
 lines.push("");
-lines.push("Score starts at 100 and is clamped at 0.");
+lines.push("The overall score starts at 100 and is clamped at 0. The four categories (protocol, schema, safety, docs) are");
+lines.push("scored the same way using only their own rules, so you can see where a server is weak at a glance.");
 lines.push("");
 lines.push("| Score | Grade | Badge color |");
 lines.push("| --- | --- | --- |");
@@ -39,6 +40,12 @@ lines.push("| 80–89 | B | yellowgreen |");
 lines.push("| 70–79 | C | yellow |");
 lines.push("| 60–69 | D | orange |");
 lines.push("| 0–59 | F | red |");
+lines.push("");
+lines.push("## Ignoring rules");
+lines.push("");
+lines.push("Skip rules that do not apply to your server with `--ignore MCP208,MCP104` or an `ignore` array in your");
+lines.push("[config file](../README.md#configuration--multi-server-audits). Ignored rules produce no findings and do not");
+lines.push("affect the score or category breakdown; unknown rule IDs are rejected with exit code 2.");
 lines.push("");
 
 for (const category of Object.keys(CATEGORY_TITLES) as Category[]) {
@@ -50,7 +57,7 @@ for (const category of Object.keys(CATEGORY_TITLES) as Category[]) {
   lines.push("| --- | --- | --- | --- |");
   for (const rule of rules) {
     lines.push(
-      `| <a id="${rule.id.toLowerCase()}"></a>**${rule.id}** \`${rule.title}\` | ${rule.severity} | ${cell(rule.description)} | ${cell(rule.help)} |`,
+      `| <a id="${rule.id.toLowerCase()}" name="${rule.id.toLowerCase()}"></a>**${rule.id}** \`${rule.title}\` | ${rule.severity} | ${cell(rule.description)} | ${cell(rule.help)} |`,
     );
   }
   lines.push("");

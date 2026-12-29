@@ -12,6 +12,7 @@ const TOKEN = "secret-token";
 const TOOLS = [
   {
     name: "echo_text",
+    title: "Echo text",
     description: "Echo the provided text back to the caller as a demo response.",
     inputSchema: {
       type: "object",
@@ -19,13 +20,23 @@ const TOOLS = [
       required: ["text"],
       additionalProperties: false,
     },
+    outputSchema: {
+      type: "object",
+      properties: { echoed: { type: "string" } },
+      required: ["echoed"],
+    },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
 ];
 
 function buildServer(): Server {
   const server = new Server(
-    { name: "http-example", version: "2.0.0" },
+    {
+      name: "http-example",
+      version: "2.0.0",
+      title: "HTTP Example",
+      description: "Test server used to verify the streamable HTTP transport.",
+    },
     { capabilities: { tools: {} }, instructions: "HTTP test server used to verify the remote transport." },
   );
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));

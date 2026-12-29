@@ -2,14 +2,16 @@
 import { writeFileSync } from "node:fs";
 import { Command, InvalidArgumentError, Option } from "commander";
 import pico from "picocolors";
-import { collectSnapshot, ConnectionError, type CollectOptions } from "./connect.js";
+import { ConfigError, findConfigFile, loadConfigFile, type FailOn, type LoadedConfig } from "./config.js";
+import type { CollectOptions } from "./connect.js";
+import { auditOne, auditServers } from "./multi.js";
 import { renderBadge } from "./output/badge.js";
-import { formatReport, formatRuleList } from "./output/console.js";
-import { formatMarkdown } from "./output/markdown.js";
-import { buildSarif } from "./output/sarif.js";
-import { buildReport } from "./report.js";
-import { scan, shouldFail } from "./scan.js";
-import type { Severity, TransportKind } from "./types.js";
+import { formatMultiReport, formatReport, formatRuleList } from "./output/console.js";
+import { renderHtmlReport } from "./output/html.js";
+import { formatMarkdown, formatMultiMarkdown } from "./output/markdown.js";
+import { buildMultiSarif, buildSarif } from "./output/sarif.js";
+import { resolveIgnoredRules, shouldFail, unknownRuleIds } from "./scan.js";
+import type { MultiReport, Report, Severity, TransportKind } from "./types.js";
 import { VERSION } from "./version.js";
 
 const TRANSPORTS = ["auto", "stdio", "http", "sse"] as const;
@@ -24,13 +26,17 @@ interface CliOptions {
   json?: boolean;
   sarif?: boolean;
   markdown?: boolean;
+  html?: boolean;
   jsonFile?: string;
   sarifFile?: string;
   markdownFile?: string;
+  htmlFile?: string;
   badge?: boolean;
   badgeFile?: string;
-  failOn: "error" | "warn" | "info" | "none";
+  failOn: FailOn;
   failUnder?: number;
+  config?: string;
+  ignore: string[];
   color: boolean;
   listRules?: boolean;
 }
@@ -68,6 +74,23 @@ function countAtOrAbove(counts: Record<Severity, number>, level: "error" | "warn
   return counts.error + counts.warn + counts.info;
 }
 
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+function splitIgnoreValues(values: string[]): string[] {
+  return values
+    .flatMap((value) => value.split(","))
+    .map((value) => value.trim())
+    .filter(Boolean);
+}
+
+function printConnectionError(message: string, detail: string | undefined, color: boolean): void {
+  const paint = pico.createColors(color);
+  process.stderr.write(`${paint.red("mcpcheck error:")} ${message}\n`);
+  if (detail) process.stderr.write(`${paint.dim(detail.slice(-800))}\n`);
+}
+
 async function run(server: string[], opts: CliOptions, program: Command): Promise<void> {
   const color = opts.color && pico.isColorSupported;
 
@@ -76,79 +99,147 @@ async function run(server: string[], opts: CliOptions, program: Command): Promis
     return;
   }
 
-  if (server.length === 0) {
-    program.error(
-      "error: provide an MCP server command or URL\n\n  Example: mcpcheck npx -y @modelcontextprotocol/server-everything\n           mcpcheck https://example.com/mcp",
-      { exitCode: 2 },
-    );
-  }
   if (!TRANSPORTS.includes(opts.transport)) {
     program.error(`error: --transport must be one of: ${TRANSPORTS.join(", ")}`, { exitCode: 2 });
   }
   if (opts.failUnder !== undefined && (opts.failUnder < 0 || opts.failUnder > 100)) {
     program.error("error: --fail-under must be between 0 and 100", { exitCode: 2 });
   }
-  const stdoutFormats = [opts.json, opts.sarif, opts.markdown].filter(Boolean).length;
+  const stdoutFormats = [opts.json, opts.sarif, opts.markdown, opts.html].filter(Boolean).length;
   if (stdoutFormats > 1) {
-    program.error("error: use only one of --json, --sarif, --markdown for stdout", { exitCode: 2 });
+    program.error("error: use only one of --json, --sarif, --markdown, --html for stdout", { exitCode: 2 });
   }
 
-  const collectOptions: CollectOptions = {
-    args: server,
-    transport: opts.transport as CliTransport | TransportKind,
-    headers: opts.header,
-    env: opts.env,
-    cwd: opts.cwd,
-    timeoutMs: opts.timeout,
-  };
-
-  let snapshot;
-  try {
-    snapshot = await collectSnapshot(collectOptions);
-  } catch (err) {
-    const paint = pico.createColors(pico.isColorSupported);
-    const message = err instanceof Error ? err.message : String(err);
-    const detail = err instanceof ConnectionError ? err.detail : undefined;
-    process.stderr.write(`${paint.red("mcpcheck error:")} ${message}\n`);
-    if (detail) process.stderr.write(`${paint.dim(detail.slice(-800))}\n`);
-    process.exit(2);
+  // ---- config file (explicit or auto-discovered in the current directory) ----
+  const explicitConfig = opts.config !== undefined;
+  const configPath = opts.config ?? findConfigFile(process.cwd());
+  let config: LoadedConfig | undefined;
+  if (configPath) {
+    try {
+      config = loadConfigFile(configPath);
+    } catch (err) {
+      if (err instanceof ConfigError) program.error(`error: ${err.message}`, { exitCode: 2 });
+      throw err;
+    }
   }
 
-  const result = scan(snapshot);
-  const report = buildReport(snapshot, result);
+  const cliTarget = server.length > 0;
+  const configServers = config?.servers ?? [];
+  if (cliTarget && explicitConfig && configServers.length > 0) {
+    program.error("error: use either a server target or --config <file> with servers, not both", { exitCode: 2 });
+  }
+  if (!cliTarget && configServers.length === 0) {
+    if (config?.path) {
+      program.error(`error: ${config.path} defines no servers; provide a server command or URL`, { exitCode: 2 });
+    }
+    program.error(
+      "error: provide an MCP server command, URL, or --config <file>\n\n  Examples: mcpcheck npx -y @modelcontextprotocol/server-everything\n            mcpcheck https://example.com/mcp\n            mcpcheck --config mcpcheck.json",
+      { exitCode: 2 },
+    );
+  }
 
+  // ---- lint settings: CLI flags override config, config overrides defaults ----
+  const rawIgnore = [...(config?.ignore ?? []), ...splitIgnoreValues(opts.ignore)];
+  const unknown = unknownRuleIds(rawIgnore);
+  if (unknown.length > 0) {
+    program.error(`error: unknown rule id${unknown.length === 1 ? "" : "s"}: ${unknown.join(", ")} (run mcpcheck --list-rules to see valid IDs)`, {
+      exitCode: 2,
+    });
+  }
+  const ignoredRules = resolveIgnoredRules(rawIgnore);
+  const failOn: FailOn = program.getOptionValueSource("failOn") === "cli" ? opts.failOn : (config?.failOn ?? opts.failOn);
+  const failUnder =
+    program.getOptionValueSource("failUnder") === "cli" ? opts.failUnder : (config?.failUnder ?? opts.failUnder);
+  const timeoutMs =
+    program.getOptionValueSource("timeout") === "cli" ? opts.timeout : (config?.timeoutMs ?? opts.timeout);
+
+  // ---- run the audit ----
+  const targets: Array<{ name?: string; collect: CollectOptions }> = cliTarget
+    ? [
+        {
+          collect: {
+            args: server,
+            transport: opts.transport as CliTransport | TransportKind,
+            headers: opts.header,
+            env: opts.env,
+            cwd: opts.cwd,
+          },
+        },
+      ]
+    : configServers.map((spec) => ({ name: spec.name, collect: spec.collect }));
+
+  let single: Report | undefined;
+  let multi: MultiReport | undefined;
+
+  if (targets.length === 1) {
+    const result = await auditOne(targets[0]!, { timeoutMs, ignore: ignoredRules });
+    if (!result.report) {
+      printConnectionError(result.error ?? "Could not connect to the MCP server", result.detail, color);
+      process.exitCode = 2;
+      return;
+    }
+    single = result.report;
+  } else {
+    multi = await auditServers(targets, { timeoutMs, ignore: ignoredRules, concurrency: config?.concurrency });
+  }
+
+  const isMulti = multi !== undefined;
+  const document: Report | MultiReport = multi ?? single!;
+  const headline = isMulti ? multi!.summary : single!.summary;
   const badgePath = opts.badgeFile ?? (opts.badge ? "mcpcheck-badge.svg" : undefined);
+  const sarifDoc = isMulti ? buildMultiSarif(multi!) : buildSarif(single!);
+  const markdownText = isMulti ? formatMultiMarkdown(multi!) : formatMarkdown(single!);
+  const htmlText = renderHtmlReport(document);
+
+  // ---- write files ----
   try {
-    if (badgePath) writeFile(badgePath, renderBadge({ score: report.summary.score, grade: report.summary.grade }));
-    if (opts.jsonFile) writeFile(opts.jsonFile, `${JSON.stringify(report, null, 2)}\n`);
-    if (opts.sarifFile) writeFile(opts.sarifFile, `${JSON.stringify(buildSarif(report), null, 2)}\n`);
-    if (opts.markdownFile) writeFile(opts.markdownFile, formatMarkdown(report));
+    if (badgePath) writeFile(badgePath, renderBadge({ score: headline.score, grade: headline.grade }));
+    if (opts.jsonFile) writeFile(opts.jsonFile, `${JSON.stringify(document, null, 2)}\n`);
+    if (opts.sarifFile) writeFile(opts.sarifFile, `${JSON.stringify(sarifDoc, null, 2)}\n`);
+    if (opts.markdownFile) writeFile(opts.markdownFile, markdownText);
+    if (opts.htmlFile) writeFile(opts.htmlFile, htmlText);
   } catch (err) {
     program.error(`error: ${err instanceof Error ? err.message : String(err)}`, { exitCode: 2 });
   }
 
+  // ---- stdout ----
   if (opts.json) {
-    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify(document, null, 2)}\n`);
   } else if (opts.sarif) {
-    process.stdout.write(`${JSON.stringify(buildSarif(report), null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify(sarifDoc, null, 2)}\n`);
   } else if (opts.markdown) {
-    process.stdout.write(formatMarkdown(report));
+    process.stdout.write(markdownText);
+  } else if (opts.html) {
+    process.stdout.write(htmlText);
+  } else if (isMulti) {
+    process.stdout.write(formatMultiReport(multi!, { color, badgePath }));
   } else {
-    process.stdout.write(formatReport(report, { color, badgePath }));
+    process.stdout.write(formatReport(single!, { color, badgePath }));
   }
 
-  if (shouldFail(report.summary, { failOn: opts.failOn, failUnder: opts.failUnder })) {
+  // ---- exit code ----
+  let exitCode = 0;
+  if (isMulti && multi!.summary.unreachable > 0) {
+    process.stderr.write(
+      `mcpcheck: ${multi!.summary.unreachable} of ${plural(multi!.summary.servers, "server")} could not be audited\n`,
+    );
+    exitCode = 2;
+  }
+  if (shouldFail({ score: headline.score, counts: headline.counts }, { failOn, failUnder })) {
     const reasons: string[] = [];
-    if (opts.failUnder !== undefined && report.summary.score < opts.failUnder) {
-      reasons.push(`score ${report.summary.score} is below --fail-under ${opts.failUnder}`);
+    if (failUnder !== undefined && headline.score < failUnder) {
+      reasons.push(`${isMulti ? "lowest score" : "score"} ${headline.score} is below --fail-under ${failUnder}`);
     }
-    if (opts.failOn !== "none") {
-      const count = countAtOrAbove(report.summary.counts, opts.failOn);
-      if (count > 0) reasons.push(`${count} finding${count === 1 ? "" : "s"} at ${opts.failOn} level or higher (--fail-on ${opts.failOn})`);
+    if (failOn !== "none") {
+      const count = countAtOrAbove(headline.counts, failOn);
+      if (count > 0) {
+        reasons.push(`${count} finding${count === 1 ? "" : "s"} at ${failOn} level or higher (--fail-on ${failOn})`);
+      }
     }
     process.stderr.write(`mcpcheck: failing build — ${reasons.join("; ")}\n`);
-    process.exitCode = 1;
+    if (exitCode === 0) exitCode = 1;
   }
+  if (exitCode !== 0) process.exitCode = exitCode;
 }
 
 const program = new Command();
@@ -158,17 +249,21 @@ program
   .description("Lint, audit, and score MCP servers — then show off a trust badge in your README.")
   .version(VERSION, "-v, --version", "print the mcpcheck version")
   .argument("[server...]", "command that launches an MCP server over stdio, or an http(s) URL")
+  .option("-c, --config <path>", "audit every server in a config file (mcpcheck, Claude Desktop, or VS Code mcp.json)")
   .option("-t, --transport <kind>", "transport: auto, stdio, http, or sse", "auto")
   .option("-H, --header <header>", 'HTTP header for http/sse targets, e.g. "Authorization: Bearer x" (repeatable)', collect, [])
   .option("-e, --env <pair>", "extra environment variable KEY=VALUE for stdio servers (repeatable)", collect, [])
   .option("--cwd <dir>", "working directory for stdio servers")
   .option("--timeout <ms>", "connect and request timeout in milliseconds", parsePositiveInteger, 15_000)
+  .option("--ignore <ids>", "rule IDs to skip, comma-separated or repeated (e.g. MCP208,MCP104)", collect, [])
   .option("--json", "print the JSON report to stdout")
   .option("--sarif", "print a SARIF 2.1.0 report to stdout")
   .option("--markdown", "print a Markdown report to stdout")
+  .option("--html", "print a self-contained HTML report to stdout")
   .option("--json-file <path>", "also write the JSON report to <path>")
   .option("--sarif-file <path>", "also write the SARIF report to <path>")
   .option("--markdown-file <path>", "also write the Markdown report to <path>")
+  .option("--html-file <path>", "also write the HTML report to <path>")
   .option("--badge", "write an SVG badge to mcpcheck-badge.svg")
   .option("--badge-file <path>", "write the SVG badge to <path> (implies --badge)")
   .addOption(

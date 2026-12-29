@@ -28,6 +28,7 @@ export function buildReport(snapshot: ServerSnapshot, result: ScanResult, now: D
       durationMs: snapshot.durationMs,
     },
     summary: result.summary,
+    ...(result.ignoredRules && result.ignoredRules.length > 0 ? { ignoredRules: result.ignoredRules } : {}),
     findings: result.findings,
   };
 }

@@ -4,11 +4,16 @@
 // Run it with:  node examples/flawed-server.mjs
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import {
+  CallToolRequestSchema,
+  ListResourcesRequestSchema,
+  ListToolsRequestSchema,
+} from "@modelcontextprotocol/sdk/types.js";
 
 const TOOLS = [
   {
     // MCP201: no description at all. MCP205: `q` has no description. MCP208: no additionalProperties.
+    // MCP209: no outputSchema. MCP210: no title.
     name: "search",
     inputSchema: {
       type: "object",
@@ -100,12 +105,21 @@ const TOOLS = [
   },
 ];
 
-const server = new Server({ name: "flawed-example", version: "0.1.0" }, { capabilities: { tools: {} } });
+// MCP401: no description or mimeType. MCP403: bare filesystem path, not a URI.
+const RESOURCES = [{ uri: "/var/data/quarterly-report.txt", name: "Quarterly report" }];
+
+// MCP104 (no instructions), MCP106 (no title/description in serverInfo).
+const server = new Server(
+  { name: "flawed-example", version: "0.1.0" },
+  { capabilities: { tools: {}, resources: {} } },
+);
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => ({
   content: [{ type: "text", text: `(demo stub) ${request.params.name} was NOT executed.` }],
 }));
+
+server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: RESOURCES }));
 
 await server.connect(new StdioServerTransport());

@@ -44,4 +44,30 @@ export const docsRules: Rule[] = [
       return hits;
     },
   },
+  {
+    id: "MCP403",
+    title: "resource-uri",
+    severity: "info",
+    category: "docs",
+    description: "Resource URIs should be valid, scheme-qualified URIs (not bare file paths).",
+    help: "Use a URI with a scheme such as docs://guide, file:///path, or https://host/page so clients can route and render the resource.",
+    check(snapshot) {
+      const hits: RuleHit[] = [];
+      for (const res of snapshot.resources) {
+        const uri = typeof res.uri === "string" ? res.uri.trim() : "";
+        const hasScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(uri);
+        const isDrivePath = /^[a-zA-Z]:[\\/]/.test(uri);
+        const hasWhitespace = /\s/.test(uri);
+        if (!uri || !hasScheme || isDrivePath || hasWhitespace) {
+          const label = res.name ?? res.uri;
+          hits.push({
+            message: `Resource "${label}" URI ${JSON.stringify(res.uri)} is not a valid scheme-qualified URI`,
+            subject: label,
+            evidence: JSON.stringify(res.uri),
+          });
+        }
+      }
+      return hits;
+    },
+  },
 ];

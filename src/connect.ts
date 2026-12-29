@@ -249,7 +249,13 @@ export async function collectSnapshot(options: CollectOptions): Promise<ServerSn
       connected: true,
       durationMs: 0,
       serverInfo: info
-        ? { name: asString(info.name), version: asString(info.version), title: asString(info.title) }
+        ? {
+            name: asString(info.name),
+            version: asString(info.version),
+            title: asString(info.title),
+            description: asString(info.description),
+            websiteUrl: asString(info.websiteUrl),
+          }
         : undefined,
       capabilities,
       instructions: asString(instructions),

@@ -12,6 +12,44 @@ import {
   ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 
+const WEATHER_OUTPUT = {
+  type: "object",
+  properties: {
+    city: { type: "string" },
+    temperature: { type: "number" },
+    units: { type: "string" },
+    conditions: { type: "string" },
+  },
+  required: ["city", "temperature", "units", "conditions"],
+};
+
+const SEARCH_OUTPUT = {
+  type: "object",
+  properties: {
+    results: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { title: { type: "string" }, snippet: { type: "string" } },
+        required: ["title", "snippet"],
+      },
+    },
+  },
+  required: ["results"],
+};
+
+const CONVERT_OUTPUT = {
+  type: "object",
+  properties: {
+    amount: { type: "number" },
+    from: { type: "string" },
+    to: { type: "string" },
+    rate: { type: "number" },
+    converted: { type: "number" },
+  },
+  required: ["amount", "from", "to", "rate", "converted"],
+};
+
 const TOOLS = [
   {
     name: "get_weather",
@@ -32,6 +70,7 @@ const TOOLS = [
       required: ["city"],
       additionalProperties: false,
     },
+    outputSchema: WEATHER_OUTPUT,
     annotations: {
       title: "Get weather",
       readOnlyHint: true,
@@ -59,6 +98,7 @@ const TOOLS = [
       required: ["query"],
       additionalProperties: false,
     },
+    outputSchema: SEARCH_OUTPUT,
     annotations: {
       title: "Search documentation",
       readOnlyHint: true,
@@ -82,6 +122,7 @@ const TOOLS = [
       required: ["amount", "from", "to"],
       additionalProperties: false,
     },
+    outputSchema: CONVERT_OUTPUT,
     annotations: {
       title: "Convert currency",
       readOnlyHint: true,
@@ -110,7 +151,13 @@ const PROMPTS = [
 ];
 
 const server = new Server(
-  { name: "clean-example", version: "1.0.0", title: "Clean Example Server" },
+  {
+    name: "clean-example",
+    version: "1.0.0",
+    title: "Clean Example Server",
+    description: "Reference MCP server used to demo a 100/100 mcpcheck audit. Weather, docs search, and currency tools.",
+    websiteUrl: "https://github.com/Umang-347/mcpcheck",
+  },
   {
     capabilities: { tools: {}, resources: {}, prompts: {} },
     instructions:
@@ -120,14 +167,30 @@ const server = new Server(
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
 
-server.setRequestHandler(CallToolRequestSchema, async (request) => ({
-  content: [
-    {
-      type: "text",
-      text: `(demo) ${request.params.name} called with ${JSON.stringify(request.params.arguments ?? {})}`,
-    },
-  ],
-}));
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  // Demo stubs only — deterministic values so the example has no network dependencies.
+  const args = (request.params.arguments ?? {});
+  if (request.params.name === "get_weather") {
+    return {
+      content: [{ type: "text", text: `Demo forecast: 21° ${args.units ?? "celsius"}, clear skies in ${args.city}.` }],
+      structuredContent: { city: args.city, temperature: 21, units: args.units ?? "celsius", conditions: "clear" },
+    };
+  }
+  if (request.params.name === "search_docs") {
+    return {
+      content: [{ type: "text", text: `Demo result for "${args.query}".` }],
+      structuredContent: { results: [{ title: "Getting started", snippet: `How to install the example product (${args.query}).` }] },
+    };
+  }
+  if (request.params.name === "convert_currency") {
+    const rate = 0.92;
+    return {
+      content: [{ type: "text", text: `Demo conversion: ${args.amount} ${args.from} ≈ ${(Number(args.amount) * rate).toFixed(2)} ${args.to}.` }],
+      structuredContent: { amount: args.amount, from: args.from, to: args.to, rate, converted: Number((Number(args.amount) * rate).toFixed(2)) },
+    };
+  }
+  return { content: [{ type: "text", text: `Unknown demo tool: ${request.params.name}` }], isError: true };
+});
 
 server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: RESOURCES }));
 

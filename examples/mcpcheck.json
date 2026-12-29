@@ -1,0 +1,13 @@
+{
+  "servers": {
+    "clean-example": {
+      "command": "node",
+      "args": ["clean-server.mjs"]
+    },
+    "flawed-example": {
+      "command": "node",
+      "args": ["flawed-server.mjs"]
+    }
+  },
+  "concurrency": 2
+}

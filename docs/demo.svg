@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="762" height="688" viewBox="0 0 762 688" role="img" aria-label="mcpcheck — examples/flawed-server.mjs: Score 20/100 F █████░░░░░░░░░░░░░░░░░░░">
+<svg xmlns="http://www.w3.org/2000/svg" width="762" height="708" viewBox="0 0 762 708" role="img" aria-label="mcpcheck — examples/flawed-server.mjs: Score 15/100 F ████░░░░░░░░░░░░░░░░░░░░">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#161b22"/>
       <stop offset="1" stop-color="#0d1117"/>
     </linearGradient>
   </defs>
-  <rect width="762" height="688" rx="12" fill="url(#bg)"/>
-  <rect width="762" height="688" rx="12" fill="none" stroke="#30363d" stroke-width="1"/>
+  <rect width="762" height="708" rx="12" fill="url(#bg)"/>
+  <rect width="762" height="708" rx="12" fill="none" stroke="#30363d" stroke-width="1"/>
   <rect width="762" height="34" rx="12" fill="#161b22"/>
   <rect y="22" width="762" height="12" fill="#161b22"/>
   <line x1="0" y1="34" x2="762" y2="34" stroke="#30363d" stroke-width="1"/>
@@ -20,31 +20,32 @@
   <text x="22" y="103" xml:space="preserve"></text>
   <text x="22" y="123" xml:space="preserve"><tspan fill="#c9d1d9">  </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">Target  </tspan><tspan fill="#c9d1d9"> examples/flawed-server.mjs </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">[stdio]</tspan></text>
   <text x="22" y="143" xml:space="preserve"><tspan fill="#c9d1d9">  </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">Server  </tspan><tspan fill="#c9d1d9"> flawed-example 0.1.0</tspan></text>
-  <text x="22" y="163" xml:space="preserve"><tspan fill="#c9d1d9">  </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">Surface </tspan><tspan fill="#c9d1d9"> 8 tools </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">·</tspan><tspan fill="#c9d1d9"> 0 resources </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">·</tspan><tspan fill="#c9d1d9"> 0 prompts </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">·</tspan><tspan fill="#c9d1d9"> 0.4s</tspan></text>
-  <text x="22" y="183" xml:space="preserve"><tspan fill="#c9d1d9">  </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">Score   </tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#f85149" font-weight="700">20/100</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#f85149">F </tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#f85149">█████</tspan><tspan fill="#c9d1d9" fill-opacity="0.62">░░░░░░░░░░░░░░░░░░░</tspan></text>
-  <text x="22" y="203" xml:space="preserve"></text>
-  <text x="22" y="223" xml:space="preserve"><tspan fill="#c9d1d9">  </tspan><tspan fill="#f85149">✖ 7 errors</tspan><tspan fill="#c9d1d9" fill-opacity="0.62">   </tspan><tspan fill="#e3b341">⚠ 12 warnings</tspan><tspan fill="#c9d1d9" fill-opacity="0.62">   </tspan><tspan fill="#58a6ff">ℹ 2 info</tspan></text>
-  <text x="22" y="243" xml:space="preserve"></text>
-  <text x="22" y="263" xml:space="preserve"><tspan fill="#c9d1d9">  </tspan><tspan fill="#58a6ff">ℹ</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#58a6ff" font-weight="700">MCP104</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">instructions</tspan></text>
-  <text x="22" y="283" xml:space="preserve"><tspan fill="#c9d1d9">      Server provides no instructions in the initialize result</tspan></text>
-  <text x="22" y="303" xml:space="preserve"><tspan fill="#c9d1d9">      </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">→ Add a short `instructions` string describing what the server is for and how to</tspan></text>
-  <text x="22" y="323" xml:space="preserve"><tspan fill="#c9d1d9">      </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">  use it well.</tspan></text>
-  <text x="22" y="343" xml:space="preserve"></text>
-  <text x="22" y="363" xml:space="preserve"><tspan fill="#c9d1d9">  </tspan><tspan fill="#f85149">✖</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#f85149" font-weight="700">MCP201</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">tool-description</tspan></text>
-  <text x="22" y="383" xml:space="preserve"><tspan fill="#c9d1d9">      Tool "search" has no description</tspan></text>
-  <text x="22" y="403" xml:space="preserve"><tspan fill="#c9d1d9">      </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">→ Models choose and call tools from their descriptions — a tool without one is</tspan></text>
-  <text x="22" y="423" xml:space="preserve"><tspan fill="#c9d1d9">      </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">  effectively invisible.</tspan></text>
-  <text x="22" y="443" xml:space="preserve"></text>
-  <text x="22" y="463" xml:space="preserve"><tspan fill="#c9d1d9">  </tspan><tspan fill="#e3b341">⚠</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#e3b341" font-weight="700">MCP202</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">tool-description-quality</tspan></text>
-  <text x="22" y="483" xml:space="preserve"><tspan fill="#c9d1d9">      Tool "do" description is only 11 characters</tspan></text>
-  <text x="22" y="503" xml:space="preserve"><tspan fill="#c9d1d9">      </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">↳ Does stuff.</tspan></text>
-  <text x="22" y="523" xml:space="preserve"><tspan fill="#c9d1d9">      </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">→ Aim for one or two sentences: what the tool does, when to use it, and what it</tspan></text>
-  <text x="22" y="543" xml:space="preserve"><tspan fill="#c9d1d9">      </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">  returns.</tspan></text>
+  <text x="22" y="163" xml:space="preserve"><tspan fill="#c9d1d9">  </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">Surface </tspan><tspan fill="#c9d1d9"> 8 tools </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">·</tspan><tspan fill="#c9d1d9"> 1 resource </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">·</tspan><tspan fill="#c9d1d9"> 0 prompts </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">·</tspan><tspan fill="#c9d1d9"> 1.0s</tspan></text>
+  <text x="22" y="183" xml:space="preserve"><tspan fill="#c9d1d9">  </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">Score   </tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#f85149" font-weight="700">15/100</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#f85149">F </tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#f85149">████</tspan><tspan fill="#c9d1d9" fill-opacity="0.62">░░░░░░░░░░░░░░░░░░░░</tspan></text>
+  <text x="22" y="203" xml:space="preserve"><tspan fill="#c9d1d9">  </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">Checks  </tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">Protocol</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#3fb950">99</tspan><tspan fill="#c9d1d9" fill-opacity="0.62"> · </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">Schema</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#f85149">61</tspan><tspan fill="#c9d1d9" fill-opacity="0.62"> · </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">Safety</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#f85149">58</tspan><tspan fill="#c9d1d9" fill-opacity="0.62"> · </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">Docs</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#3fb950">97</tspan></text>
+  <text x="22" y="223" xml:space="preserve"></text>
+  <text x="22" y="243" xml:space="preserve"><tspan fill="#c9d1d9">  </tspan><tspan fill="#f85149">✖ 7 errors</tspan><tspan fill="#c9d1d9" fill-opacity="0.62">   </tspan><tspan fill="#e3b341">⚠ 12 warnings</tspan><tspan fill="#c9d1d9" fill-opacity="0.62">   </tspan><tspan fill="#58a6ff">ℹ 22 info</tspan></text>
+  <text x="22" y="263" xml:space="preserve"></text>
+  <text x="22" y="283" xml:space="preserve"><tspan fill="#c9d1d9">  </tspan><tspan fill="#58a6ff">ℹ</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#58a6ff" font-weight="700">MCP104</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">instructions</tspan></text>
+  <text x="22" y="303" xml:space="preserve"><tspan fill="#c9d1d9">      Server provides no instructions in the initialize result</tspan></text>
+  <text x="22" y="323" xml:space="preserve"><tspan fill="#c9d1d9">      </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">→ Add a short `instructions` string describing what the server is for and how to</tspan></text>
+  <text x="22" y="343" xml:space="preserve"><tspan fill="#c9d1d9">      </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">  use it well.</tspan></text>
+  <text x="22" y="363" xml:space="preserve"></text>
+  <text x="22" y="383" xml:space="preserve"><tspan fill="#c9d1d9">  </tspan><tspan fill="#58a6ff">ℹ</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#58a6ff" font-weight="700">MCP106</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">server-metadata</tspan></text>
+  <text x="22" y="403" xml:space="preserve"><tspan fill="#c9d1d9">      serverInfo has neither a title nor a description</tspan></text>
+  <text x="22" y="423" xml:space="preserve"><tspan fill="#c9d1d9">      </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">→ Add `title` and `description` to serverInfo (MCP 2025-06-18+), e.g. { name:</tspan></text>
+  <text x="22" y="443" xml:space="preserve"><tspan fill="#c9d1d9">      </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">  "my-server", version: "1.0.0", title: "My Server" }.</tspan></text>
+  <text x="22" y="463" xml:space="preserve"></text>
+  <text x="22" y="483" xml:space="preserve"><tspan fill="#c9d1d9">  </tspan><tspan fill="#f85149">✖</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#f85149" font-weight="700">MCP201</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">tool-description</tspan></text>
+  <text x="22" y="503" xml:space="preserve"><tspan fill="#c9d1d9">      Tool "search" has no description</tspan></text>
+  <text x="22" y="523" xml:space="preserve"><tspan fill="#c9d1d9">      </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">→ Models choose and call tools from their descriptions — a tool without one is</tspan></text>
+  <text x="22" y="543" xml:space="preserve"><tspan fill="#c9d1d9">      </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">  effectively invisible.</tspan></text>
   <text x="22" y="563" xml:space="preserve"></text>
-  <text x="22" y="583" xml:space="preserve"><tspan fill="#c9d1d9">  </tspan><tspan fill="#e3b341">⚠</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#e3b341" font-weight="700">MCP203</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">tool-name</tspan></text>
-  <text x="22" y="603" xml:space="preserve"><tspan fill="#c9d1d9">      Tool name "do" is too generic to route reliably</tspan></text>
-  <text x="22" y="623" xml:space="preserve"><tspan fill="#c9d1d9">      </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">→ Use short snake_case names that say what the tool does and what it acts on (e.g.</tspan></text>
-  <text x="22" y="643" xml:space="preserve"><tspan fill="#c9d1d9">      </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">  get_weather, create_issue).</tspan></text>
-  <text x="22" y="663" xml:space="preserve"><tspan fill="#c9d1d9" fill-opacity="0.62">  …</tspan></text>
+  <text x="22" y="583" xml:space="preserve"><tspan fill="#c9d1d9">  </tspan><tspan fill="#e3b341">⚠</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#e3b341" font-weight="700">MCP202</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">tool-description-quality</tspan></text>
+  <text x="22" y="603" xml:space="preserve"><tspan fill="#c9d1d9">      Tool "do" description is only 11 characters</tspan></text>
+  <text x="22" y="623" xml:space="preserve"><tspan fill="#c9d1d9">      </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">↳ Does stuff.</tspan></text>
+  <text x="22" y="643" xml:space="preserve"><tspan fill="#c9d1d9">      </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">→ Aim for one or two sentences: what the tool does, when to use it, and what it</tspan></text>
+  <text x="22" y="663" xml:space="preserve"><tspan fill="#c9d1d9">      </tspan><tspan fill="#c9d1d9" fill-opacity="0.62">  returns.</tspan></text>
+  <text x="22" y="683" xml:space="preserve"><tspan fill="#c9d1d9" fill-opacity="0.62">  …</tspan></text>
   </g>
 </svg>

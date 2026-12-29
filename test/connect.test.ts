@@ -63,6 +63,9 @@ describe("stdio examples", () => {
     expect(snapshot.transport).toBe("stdio");
     expect(snapshot.serverInfo?.name).toBe("clean-example");
     expect(snapshot.serverInfo?.version).toBe("1.0.0");
+    expect(snapshot.serverInfo?.title).toBe("Clean Example Server");
+    expect(snapshot.serverInfo?.description).toContain("Reference MCP server");
+    expect(snapshot.serverInfo?.websiteUrl).toBe("https://github.com/Umang-347/mcpcheck");
     expect(snapshot.pingOk).toBe(true);
     expect(snapshot.tools).toHaveLength(3);
     expect(snapshot.resources).toHaveLength(1);
@@ -78,11 +81,13 @@ describe("stdio examples", () => {
   it("audits the flawed example server and flags every planted issue", async () => {
     const snapshot = await collectSnapshot({ args: ["examples/flawed-server.mjs"], timeoutMs: 15_000 });
     expect(snapshot.tools).toHaveLength(8);
+    expect(snapshot.resources).toHaveLength(1);
     expect(snapshot.instructions).toBeUndefined();
 
     const result = scan(snapshot);
     expect(result.summary.rulesFailed).toEqual([
       "MCP104",
+      "MCP106",
       "MCP201",
       "MCP202",
       "MCP203",
@@ -90,15 +95,25 @@ describe("stdio examples", () => {
       "MCP206",
       "MCP207",
       "MCP208",
+      "MCP209",
+      "MCP210",
       "MCP301",
       "MCP302",
       "MCP303",
       "MCP304",
       "MCP305",
       "MCP306",
+      "MCP401",
+      "MCP403",
     ]);
-    expect(result.summary.score).toBe(20);
+    expect(result.summary.score).toBe(15);
     expect(result.summary.grade).toBe("F");
+    expect(result.summary.categories).toEqual({
+      protocol: { score: 99, penalty: 1, failed: ["MCP106"] },
+      schema: { score: 61, penalty: 39, failed: ["MCP201", "MCP202", "MCP203", "MCP205", "MCP206", "MCP207", "MCP208", "MCP209", "MCP210"] },
+      safety: { score: 58, penalty: 42, failed: ["MCP301", "MCP302", "MCP303", "MCP304", "MCP305", "MCP306"] },
+      docs: { score: 97, penalty: 3, failed: ["MCP104", "MCP401", "MCP403"] },
+    });
   }, TIMEOUT);
 
   it("accepts a quoted command string and passes arguments through", async () => {

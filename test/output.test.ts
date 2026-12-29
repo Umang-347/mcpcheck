@@ -50,15 +50,32 @@ describe("console formatter", () => {
     expect(output).not.toMatch(/\u001b\[/);
   });
 
-  it("prints a clean audit message and optional badge path", () => {
+  it("prints a clean audit message, category scores, and optional badge path", () => {
     const snapshot = baseSnapshot({ tools: [goodTool()] });
     const report = buildReport(snapshot, scan(snapshot));
     const output = formatReport(report, { color: false, badgePath: "mcpcheck-badge.svg" });
     expect(output).toContain("100/100");
     expect(output).toContain("A+");
     expect(output).toContain("No findings");
+    expect(output).toContain("Checks   Protocol 100 · Schema 100 · Safety 100 · Docs 100");
     expect(output).toContain("Badge");
     expect(output).toContain("mcpcheck-badge.svg");
+  });
+
+  it("shows ignored rules and can omit the footer", () => {
+    const report = sampleReport();
+    const output = formatReport(report, { color: false });
+    expect(output).toContain("Checks   Protocol 100 · Schema 86 · Safety 100 · Docs 99");
+
+    const snapshot = baseSnapshot({ instructions: undefined, tools: [goodTool()] });
+    const ignored = buildReport(snapshot, scan(snapshot, { ignore: ["MCP104"] }));
+    const withIgnored = formatReport(ignored, { color: false });
+    expect(withIgnored).toContain("Ignored  MCP104");
+    expect(withIgnored).toContain("100/100");
+
+    const bare = formatReport(ignored, { color: false, showFooter: false });
+    expect(bare).not.toContain("https://github.com/Umang-347/mcpcheck#rules");
+    expect(bare.trimEnd().endsWith("Ignored  MCP104")).toBe(true);
   });
 
   it("emits ANSI codes only when colors are enabled", () => {
@@ -108,6 +125,13 @@ describe("sarif", () => {
     expect(run.results.find((r: any) => r.ruleId === "MCP202")?.level).toBe("warning");
     expect(run.properties).toMatchObject({ target: report.target, grade: "B" });
   });
+
+  it("records ignored rules in the SARIF run properties", () => {
+    const snapshot = baseSnapshot({ tools: [goodTool()] });
+    const report = buildReport(snapshot, scan(snapshot, { ignore: ["MCP104", "MCP208"] }));
+    const sarif = buildSarif(report) as any;
+    expect(sarif.runs[0].properties.ignoredRules).toEqual(["MCP104", "MCP208"]);
+  });
 });
 
 describe("markdown", () => {
@@ -123,5 +147,15 @@ describe("markdown", () => {
     const snapshot = baseSnapshot({ tools: [goodTool()] });
     const md = formatMarkdown(buildReport(snapshot, scan(snapshot)));
     expect(md).toContain("No findings");
+  });
+
+  it("lists category scores and ignored rules", () => {
+    const report = sampleReport();
+    const md = formatMarkdown(report);
+    expect(md).toContain("**Categories:** Protocol 100 · Schema 86 · Safety 100 · Docs 99");
+
+    const snapshot = baseSnapshot({ instructions: undefined, tools: [goodTool()] });
+    const ignored = buildReport(snapshot, scan(snapshot, { ignore: ["MCP104"] }));
+    expect(formatMarkdown(ignored)).toContain("_Ignored rules: MCP104._");
   });
 });

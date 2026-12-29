@@ -1,5 +1,5 @@
 name: mcpcheck
-description: Audit an MCP server and publish its trust score as a badge, JSON/SARIF report, and job summary.
+description: Audit MCP servers and publish trust scores as a badge, HTML/JSON/SARIF/Markdown reports, and a job summary.
 author: Umang Gupta
 branding:
   icon: shield
@@ -7,14 +7,23 @@ branding:
 
 inputs:
   target:
-    description: Command that launches the MCP server over stdio (e.g. "node dist/server.js") or an http(s) MCP URL
-    required: true
+    description: Command that launches the MCP server over stdio (e.g. "node dist/server.js") or an http(s) MCP URL. Leave empty when using config.
+    required: false
+    default: ""
+  config:
+    description: Path to a config file (mcpcheck.json, Claude Desktop/Cursor, or VS Code mcp.json) to audit every listed server. Takes precedence over target.
+    required: false
+    default: ""
   transport:
-    description: Transport to use (auto, stdio, http, sse)
+    description: Transport to use for target (auto, stdio, http, sse)
     required: false
     default: auto
   headers:
     description: 'Extra HTTP headers for remote servers, one per line as "Name: Value" (e.g. "Authorization: Bearer $TOKEN")'
+    required: false
+    default: ""
+  ignore:
+    description: Comma-separated rule IDs to skip, e.g. "MCP208,MCP104"
     required: false
     default: ""
   fail-on:
@@ -37,47 +46,108 @@ inputs:
     description: Where to write the SARIF report
     required: false
     default: mcpcheck-report.sarif
+  html-path:
+    description: Where to write the self-contained HTML report
+    required: false
+    default: mcpcheck-report.html
+  markdown-path:
+    description: Where to write the Markdown summary (also appended to the job summary)
+    required: false
+    default: mcpcheck-report.md
   version:
     description: mcpcheck version to run
     required: false
     default: latest
 
+outputs:
+  score:
+    description: Overall score from 0 to 100. For multi-server configs, the lowest server score.
+    value: ${{ steps.audit.outputs.score }}
+  grade:
+    description: Letter grade for the score (A+ through F).
+    value: ${{ steps.audit.outputs.grade }}
+  badge-path:
+    description: Path of the SVG badge that was written.
+    value: ${{ steps.audit.outputs.badge-path }}
+  report-path:
+    description: Path of the JSON report that was written.
+    value: ${{ steps.audit.outputs.report-path }}
+  sarif-path:
+    description: Path of the SARIF report that was written.
+    value: ${{ steps.audit.outputs.sarif-path }}
+  html-path:
+    description: Path of the HTML report that was written.
+    value: ${{ steps.audit.outputs.html-path }}
+  markdown-path:
+    description: Path of the Markdown summary that was written.
+    value: ${{ steps.audit.outputs.markdown-path }}
+
 runs:
   using: composite
   steps:
     - name: Run mcpcheck
+      id: audit
       shell: bash
       env:
         MCPCHECK_VERSION: ${{ inputs.version }}
         MCPCHECK_TARGET: ${{ inputs.target }}
+        MCPCHECK_CONFIG: ${{ inputs.config }}
         MCPCHECK_TRANSPORT: ${{ inputs.transport }}
         MCPCHECK_HEADERS: ${{ inputs.headers }}
+        MCPCHECK_IGNORE: ${{ inputs.ignore }}
         MCPCHECK_FAIL_ON: ${{ inputs.fail-on }}
         MCPCHECK_FAIL_UNDER: ${{ inputs.fail-under }}
         MCPCHECK_BADGE_PATH: ${{ inputs.badge-path }}
         MCPCHECK_REPORT_PATH: ${{ inputs.report-path }}
         MCPCHECK_SARIF_PATH: ${{ inputs.sarif-path }}
+        MCPCHECK_HTML_PATH: ${{ inputs.html-path }}
+        MCPCHECK_MARKDOWN_PATH: ${{ inputs.markdown-path }}
       run: |
         set +e
-        args=()
+        args=(
+          --fail-on "$MCPCHECK_FAIL_ON"
+          --badge-file "$MCPCHECK_BADGE_PATH"
+          --json-file "$MCPCHECK_REPORT_PATH"
+          --sarif-file "$MCPCHECK_SARIF_PATH"
+          --html-file "$MCPCHECK_HTML_PATH"
+          --markdown-file "$MCPCHECK_MARKDOWN_PATH"
+        )
         if [ -n "$MCPCHECK_FAIL_UNDER" ]; then args+=(--fail-under "$MCPCHECK_FAIL_UNDER"); fi
-        if [ -n "$MCPCHECK_HEADERS" ]; then
-          while IFS= read -r line; do
-            line="${line%$'\r'}"
-            [ -n "$line" ] && args+=(--header "$line")
-          done <<< "$MCPCHECK_HEADERS"
+        if [ -n "$MCPCHECK_IGNORE" ]; then args+=(--ignore "$MCPCHECK_IGNORE"); fi
+
+        if [ -n "$MCPCHECK_CONFIG" ]; then
+          npx -y "mcpcheck@$MCPCHECK_VERSION" --config "$MCPCHECK_CONFIG" "${args[@]}"
+        else
+          if [ -z "$MCPCHECK_TARGET" ]; then
+            echo "::error::mcpcheck needs either the 'target' or 'config' input"
+            exit 2
+          fi
+          if [ -n "$MCPCHECK_HEADERS" ]; then
+            while IFS= read -r line; do
+              line="${line%$'\r'}"
+              [ -n "$line" ] && args+=(--header "$line")
+            done <<< "$MCPCHECK_HEADERS"
+          fi
+          # shellcheck disable=SC2086  # target is a command string, split it into words on purpose
+          npx -y "mcpcheck@$MCPCHECK_VERSION" $MCPCHECK_TARGET --transport "$MCPCHECK_TRANSPORT" "${args[@]}"
         fi
-        # shellcheck disable=SC2086  # target is a command string, split it into words on purpose
-        npx -y "mcpcheck@$MCPCHECK_VERSION" $MCPCHECK_TARGET \
-          --transport "$MCPCHECK_TRANSPORT" \
-          --fail-on "$MCPCHECK_FAIL_ON" \
-          "${args[@]}" \
-          --badge-file "$MCPCHECK_BADGE_PATH" \
-          --json-file "$MCPCHECK_REPORT_PATH" \
-          --sarif-file "$MCPCHECK_SARIF_PATH" \
-          --markdown-file "mcpcheck-report.md"
         code=$?
-        if [ -f mcpcheck-report.md ]; then
-          cat mcpcheck-report.md >> "$GITHUB_STEP_SUMMARY"
+
+        if [ -f "$MCPCHECK_MARKDOWN_PATH" ]; then
+          cat "$MCPCHECK_MARKDOWN_PATH" >> "$GITHUB_STEP_SUMMARY"
         fi
+
+        if [ -n "$GITHUB_OUTPUT" ]; then
+          if [ -f "$MCPCHECK_REPORT_PATH" ]; then
+            node -e 'const fs=require("fs");try{const r=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));const s=r.summary||{};fs.appendFileSync(process.argv[2],"score="+(s.score??"")+"\ngrade="+(s.grade??"")+"\n");}catch(e){console.error("mcpcheck: could not read "+process.argv[1]+" for outputs:",e.message);}' "$MCPCHECK_REPORT_PATH" "$GITHUB_OUTPUT"
+          fi
+          {
+            printf 'badge-path=%s\n' "$MCPCHECK_BADGE_PATH"
+            printf 'report-path=%s\n' "$MCPCHECK_REPORT_PATH"
+            printf 'sarif-path=%s\n' "$MCPCHECK_SARIF_PATH"
+            printf 'html-path=%s\n' "$MCPCHECK_HTML_PATH"
+            printf 'markdown-path=%s\n' "$MCPCHECK_MARKDOWN_PATH"
+          } >> "$GITHUB_OUTPUT"
+        fi
+
         exit $code

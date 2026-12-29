@@ -1,5 +1,15 @@
 import { RULES, RULES_BY_ID } from "./rules/index.js";
-import type { Finding, Grade, ScanResult, ServerSnapshot, Severity } from "./types.js";
+import {
+  CATEGORIES,
+  type Category,
+  type CategorySummary,
+  type Finding,
+  type Grade,
+  type ScanOptions,
+  type ScanResult,
+  type ServerSnapshot,
+  type Severity,
+} from "./types.js";
 
 /** Points deducted once per fired rule, regardless of how many findings it produced. */
 export const PENALTIES: Record<Severity, number> = { error: 10, warn: 4, info: 1 };
@@ -23,11 +33,30 @@ export function colorFor(score: number): string {
   return "#e05d44"; // red
 }
 
-export function scan(snapshot: ServerSnapshot): ScanResult {
+export function normalizeRuleId(id: string): string {
+  return id.trim().toUpperCase();
+}
+
+/** Normalize a user-supplied ignore list, keep only known rule IDs in rule order. */
+export function resolveIgnoredRules(ids: string[] | undefined): string[] {
+  if (!ids || ids.length === 0) return [];
+  const wanted = new Set(ids.map(normalizeRuleId).filter(Boolean));
+  return RULES.filter((rule) => wanted.has(rule.id)).map((rule) => rule.id);
+}
+
+/** Returns the unknown rule IDs from a user-supplied list. */
+export function unknownRuleIds(ids: string[] | undefined): string[] {
+  if (!ids) return [];
+  return [...new Set(ids.map(normalizeRuleId).filter((id) => id && !RULES_BY_ID.has(id)))];
+}
+
+export function scan(snapshot: ServerSnapshot, options: ScanOptions = {}): ScanResult {
   const findings: Finding[] = [];
   const failed: string[] = [];
+  const ignored = new Set(resolveIgnoredRules(options.ignore));
 
   for (const rule of RULES) {
+    if (ignored.has(rule.id)) continue;
     let hits;
     try {
       hits = rule.check(snapshot);
@@ -61,6 +90,17 @@ export function scan(snapshot: ServerSnapshot): ScanResult {
   }, 0);
   const score = Math.max(0, Math.min(100, 100 - totalPenalty));
 
+  const categories = {} as Record<Category, CategorySummary>;
+  for (const category of CATEGORIES) {
+    const categoryFailed = failed.filter((id) => RULES_BY_ID.get(id)?.category === category);
+    const penalty = categoryFailed.reduce((sum, id) => sum + PENALTIES[RULES_BY_ID.get(id)!.severity], 0);
+    categories[category] = {
+      score: Math.max(0, 100 - penalty),
+      penalty,
+      failed: categoryFailed,
+    };
+  }
+
   return {
     findings,
     summary: {
@@ -69,7 +109,9 @@ export function scan(snapshot: ServerSnapshot): ScanResult {
       counts,
       rulesFailed: failed,
       totalPenalty,
+      categories,
     },
+    ...(ignored.size > 0 ? { ignoredRules: [...ignored] } : {}),
   };
 }
 
@@ -79,7 +121,7 @@ export interface ExitPolicy {
 }
 
 /** Returns true when the report should fail the build. */
-export function shouldFail(summary: ScanResult["summary"], policy: ExitPolicy): boolean {
+export function shouldFail(summary: { score: number; counts: Record<Severity, number> }, policy: ExitPolicy): boolean {
   if (policy.failUnder !== undefined && summary.score < policy.failUnder) return true;
   const level = policy.failOn ?? "error";
   if (level === "none") return false;

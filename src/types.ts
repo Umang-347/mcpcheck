@@ -3,6 +3,8 @@ export type Category = "protocol" | "schema" | "safety" | "docs";
 export type Grade = "A+" | "A" | "B" | "C" | "D" | "F";
 export type TransportKind = "stdio" | "http" | "sse";
 
+export const CATEGORIES: readonly Category[] = ["protocol", "schema", "safety", "docs"];
+
 export interface JsonSchemaObject {
   type?: unknown;
   properties?: Record<string, unknown>;
@@ -58,6 +60,8 @@ export interface ServerInfo {
   name?: string;
   version?: string;
   title?: string;
+  description?: string;
+  websiteUrl?: string;
 }
 
 export interface ServerSnapshot {
@@ -108,12 +112,20 @@ export interface Finding {
   help?: string;
 }
 
+/** Per-category deduction and remaining score (each category starts at 100). */
+export interface CategorySummary {
+  score: number;
+  penalty: number;
+  failed: string[];
+}
+
 export interface ReportSummary {
   score: number;
   grade: Grade;
   counts: Record<Severity, number>;
   rulesFailed: string[];
   totalPenalty: number;
+  categories: Record<Category, CategorySummary>;
 }
 
 export interface Report {
@@ -137,10 +149,57 @@ export interface Report {
     durationMs: number;
   };
   summary: ReportSummary;
+  /** Rule IDs skipped via --ignore / config. Only present when non-empty. */
+  ignoredRules?: string[];
   findings: Finding[];
+}
+
+export interface ScanOptions {
+  /** Rule IDs to skip entirely. Matched case-insensitively. */
+  ignore?: string[];
 }
 
 export interface ScanResult {
   findings: Finding[];
   summary: ReportSummary;
+  ignoredRules?: string[];
+}
+
+/** One server inside a combined multi-server audit. */
+export interface MultiServerResult {
+  name: string;
+  target: string;
+  transport?: TransportKind;
+  report?: Report;
+  /** Set when the server could not be reached or initialized. */
+  error?: string;
+  detail?: string;
+}
+
+export interface MultiSummary {
+  /** Total configured servers. */
+  servers: number;
+  /** Servers that connected and were audited. */
+  audited: number;
+  /** Servers that could not be reached. */
+  unreachable: number;
+  /** Lowest score across audited servers (the conservative headline score). */
+  score: number;
+  grade: Grade;
+  /** Mean score across audited servers, rounded. */
+  averageScore: number;
+  /** Findings summed across audited servers. */
+  counts: Record<Severity, number>;
+  /** Union of failed rule IDs across audited servers, in rule order. */
+  rulesFailed: string[];
+}
+
+/** Combined report produced when auditing several servers from a config file. */
+export interface MultiReport {
+  schemaVersion: 1;
+  generator: { name: string; version: string };
+  timestamp: string;
+  summary: MultiSummary;
+  results: MultiServerResult[];
+  ignoredRules?: string[];
 }

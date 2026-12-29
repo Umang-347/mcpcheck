@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { RULES, RULES_BY_ID } from "../src/rules/index.js";
-import { colorFor, gradeFor, PENALTIES, scan, shouldFail } from "../src/scan.js";
+import { colorFor, gradeFor, PENALTIES, resolveIgnoredRules, scan, shouldFail, unknownRuleIds } from "../src/scan.js";
 import { baseSnapshot, failedIds, goodTool } from "./helpers.js";
 
 describe("ruleset", () => {
-  it("has unique ids", () => {
+  it("has unique ids in ascending order", () => {
     const ids = RULES.map((rule) => rule.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(RULES.length).toBe(21);
+    expect(RULES.length).toBe(25);
+    expect([...ids].sort()).toEqual(ids);
   });
 
   it("every rule has a description and help text", () => {
@@ -53,6 +54,13 @@ describe("protocol rules", () => {
     expect(failedIds(baseSnapshot({ toolsError: "boom" }))).toContain("MCP105");
     expect(failedIds(baseSnapshot({ resourcesError: "boom" }))).toContain("MCP105");
     expect(failedIds(baseSnapshot({ promptsError: "boom" }))).toContain("MCP105");
+  });
+
+  it("MCP106 fires when serverInfo has neither title nor description", () => {
+    expect(failedIds(baseSnapshot({ serverInfo: { name: "x", version: "1.0.0" } }))).toContain("MCP106");
+    expect(failedIds(baseSnapshot({ serverInfo: { name: "x", version: "1.0.0", title: "X" } }))).not.toContain("MCP106");
+    expect(failedIds(baseSnapshot({ serverInfo: { name: "x", version: "1.0.0", description: "Does things." } }))).not.toContain("MCP106");
+    expect(failedIds(baseSnapshot({ serverInfo: undefined }))).not.toContain("MCP106");
   });
 });
 
@@ -128,6 +136,22 @@ describe("schema rules", () => {
       },
     });
     expect(failedIds(baseSnapshot({ tools: [tool] }))).toContain("MCP208");
+  });
+
+  it("MCP209 fires when outputSchema is missing or not an object schema", () => {
+    expect(failedIds(baseSnapshot({ tools: [goodTool({ outputSchema: undefined })] }))).toContain("MCP209");
+    expect(failedIds(baseSnapshot({ tools: [goodTool({ outputSchema: { type: "array", items: {} } })] }))).toContain("MCP209");
+    expect(failedIds(baseSnapshot({ tools: [goodTool({ outputSchema: "nope" })] }))).toContain("MCP209");
+    expect(failedIds(baseSnapshot({ tools: [goodTool()] }))).not.toContain("MCP209");
+  });
+
+  it("MCP210 fires when a tool has no top-level or annotation title", () => {
+    expect(failedIds(baseSnapshot({ tools: [goodTool({ title: undefined })] }))).toContain("MCP210");
+    const annotated = goodTool({
+      title: undefined,
+      annotations: { readOnlyHint: true, title: "Get weather" },
+    });
+    expect(failedIds(baseSnapshot({ tools: [annotated] }))).not.toContain("MCP210");
   });
 });
 
@@ -277,6 +301,19 @@ describe("docs rules", () => {
     const snapshot = baseSnapshot({ prompts: [{ name: "p", arguments: [{ name: "topic" }] }] });
     expect(failedIds(snapshot)).toContain("MCP402");
   });
+
+  it("MCP403 fires for resource URIs without a valid scheme", () => {
+    const bad = ["/var/data/report.txt", "C:\\data\\report.txt", "docs://has space", "", "notes.md"];
+    for (const uri of bad) {
+      const snapshot = baseSnapshot({ resources: [{ uri, description: "A resource.", mimeType: "text/plain" }] });
+      expect(failedIds(snapshot), uri).toContain("MCP403");
+    }
+    const good = ["docs://getting-started", "file:///tmp/a.txt", "https://example.com/data.json", "repo://main/README.md"];
+    for (const uri of good) {
+      const snapshot = baseSnapshot({ resources: [{ uri, description: "A resource.", mimeType: "text/plain" }] });
+      expect(failedIds(snapshot), uri).not.toContain("MCP403");
+    }
+  });
 });
 
 describe("scoring", () => {
@@ -351,5 +388,35 @@ describe("scoring", () => {
 
   it("keeps RULES_BY_ID in sync with RULES", () => {
     for (const rule of RULES) expect(RULES_BY_ID.get(rule.id)).toBe(rule);
+  });
+
+  it("scores each category independently", () => {
+    const snapshot = baseSnapshot({
+      instructions: undefined,
+      tools: [goodTool({ description: undefined }), goodTool({ name: "search_docs", title: "Search docs", description: "Search docs." })],
+    });
+    const result = scan(snapshot);
+    expect(result.summary.categories.protocol).toEqual({ score: 100, penalty: 0, failed: [] });
+    expect(result.summary.categories.schema).toEqual({ score: 86, penalty: 14, failed: ["MCP201", "MCP202"] });
+    expect(result.summary.categories.safety).toEqual({ score: 100, penalty: 0, failed: [] });
+    expect(result.summary.categories.docs).toEqual({ score: 99, penalty: 1, failed: ["MCP104"] });
+    expect(result.summary.score).toBe(85);
+  });
+
+  it("ignores rules via ScanOptions without touching the score", () => {
+    const snapshot = baseSnapshot({ instructions: undefined, tools: [goodTool({ description: undefined })] });
+    const result = scan(snapshot, { ignore: ["mcp201", "MCP104", "not-a-rule"] });
+    expect(result.findings).toEqual([]);
+    expect(result.summary.score).toBe(100);
+    expect(result.summary.rulesFailed).toEqual([]);
+    expect(result.summary.totalPenalty).toBe(0);
+    expect(result.ignoredRules).toEqual(["MCP104", "MCP201"]);
+    expect(result.summary.categories.schema).toEqual({ score: 100, penalty: 0, failed: [] });
+  });
+
+  it("reports unknown rule IDs and normalizes ignore lists", () => {
+    expect(unknownRuleIds(["mcp201", " MCP999 ", "MCP999", "nope"])).toEqual(["MCP999", "NOPE"]);
+    expect(unknownRuleIds([])).toEqual([]);
+    expect(resolveIgnoredRules(["mcp208", "MCP104"])).toEqual(["MCP104", "MCP208"]);
   });
 });

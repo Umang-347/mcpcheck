@@ -210,4 +210,46 @@ export const schemaRules: Rule[] = [
       return hits;
     },
   },
+  {
+    id: "MCP209",
+    title: "output-schema",
+    severity: "info",
+    category: "schema",
+    description: "Tools should declare an object-typed outputSchema so clients can validate and render structured results.",
+    help: 'Add outputSchema: { type: "object", properties: { ... } } and return matching structuredContent from the tool call.',
+    check(snapshot) {
+      const hits: RuleHit[] = [];
+      for (const tool of snapshot.tools) {
+        if (tool.outputSchema === undefined) {
+          hits.push({ message: `Tool "${tool.name}" has no outputSchema`, subject: tool.name });
+        } else if (!isRecord(tool.outputSchema) || tool.outputSchema.type !== "object") {
+          const type = isRecord(tool.outputSchema) ? tool.outputSchema.type : typeof tool.outputSchema;
+          hits.push({
+            message: `Tool "${tool.name}" outputSchema.type is ${JSON.stringify(type ?? null)} (expected "object")`,
+            subject: tool.name,
+          });
+        }
+      }
+      return hits;
+    },
+  },
+  {
+    id: "MCP210",
+    title: "tool-title",
+    severity: "info",
+    category: "schema",
+    description: "Tools should include a human-readable title for consent prompts and tool pickers.",
+    help: "Add a short top-level `title` (e.g. \"Get weather\") to each tool; clients show it in approval dialogs and tool lists.",
+    check(snapshot) {
+      const hits: RuleHit[] = [];
+      for (const tool of snapshot.tools) {
+        const title = typeof tool.title === "string" ? tool.title.trim() : "";
+        const annotationTitle = isRecord(tool.annotations) && typeof tool.annotations.title === "string" ? tool.annotations.title.trim() : "";
+        if (!title && !annotationTitle) {
+          hits.push({ message: `Tool "${tool.name}" has no human-readable title`, subject: tool.name });
+        }
+      }
+      return hits;
+    },
+  },
 ];

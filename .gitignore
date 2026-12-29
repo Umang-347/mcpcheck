@@ -3,7 +3,10 @@ dist/
 coverage/
 *.log
 *.tgz
+*.tsbuildinfo
 .DS_Store
 mcpcheck-badge.svg
 mcpcheck-report.json
 mcpcheck-report.sarif
+mcpcheck-report.md
+mcpcheck-report.html

@@ -1,8 +1,20 @@
 {
   "name": "mcpcheck",
   "version": "0.1.0",
-  "description": "Lint, audit, and score MCP servers — then show off a trust badge in your README.",
+  "description": "Audit MCP servers for protocol, schema, safety and docs — score them 0–100, then share a trust badge, HTML report and SARIF.",
   "license": "MIT",
+  "author": "Umang Gupta <gumang420@gmail.com>",
+  "homepage": "https://umang-347.github.io/mcpcheck/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Umang-347/mcpcheck.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Umang-347/mcpcheck/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "bin": {
     "mcpcheck": "dist/cli.js"
@@ -16,6 +28,7 @@
   "files": [
     "dist",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE",
     "action.yml"
   ],
@@ -24,13 +37,25 @@
   },
   "keywords": [
     "mcp",
+    "mcp-server",
     "model-context-protocol",
     "lint",
-    "security",
+    "linter",
     "audit",
+    "security",
+    "safety",
+    "trust",
+    "score",
+    "badge",
+    "sarif",
+    "static-analysis",
+    "cli",
+    "github-action",
     "ai",
     "agents",
-    "claude"
+    "claude",
+    "llm",
+    "tools"
   ],
   "scripts": {
     "build": "tsup",
@@ -38,7 +63,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "docs": "tsx scripts/gen-rules-doc.ts",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run typecheck && npm run build"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",

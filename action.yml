@@ -14,7 +14,7 @@ inputs:
     required: false
     default: auto
   headers:
-    description: Extra curl-style flags passed through to mcpcheck (e.g. "--header \"Authorization: Bearer $TOKEN\"")
+    description: 'Extra HTTP headers for remote servers, one per line as "Name: Value" (e.g. "Authorization: Bearer $TOKEN")'
     required: false
     default: ""
   fail-on:
@@ -47,18 +47,34 @@ runs:
   steps:
     - name: Run mcpcheck
       shell: bash
+      env:
+        MCPCHECK_VERSION: ${{ inputs.version }}
+        MCPCHECK_TARGET: ${{ inputs.target }}
+        MCPCHECK_TRANSPORT: ${{ inputs.transport }}
+        MCPCHECK_HEADERS: ${{ inputs.headers }}
+        MCPCHECK_FAIL_ON: ${{ inputs.fail-on }}
+        MCPCHECK_FAIL_UNDER: ${{ inputs.fail-under }}
+        MCPCHECK_BADGE_PATH: ${{ inputs.badge-path }}
+        MCPCHECK_REPORT_PATH: ${{ inputs.report-path }}
+        MCPCHECK_SARIF_PATH: ${{ inputs.sarif-path }}
       run: |
         set +e
-        fail_under="${{ inputs.fail-under }}"
-        extra=()
-        if [ -n "$fail_under" ]; then extra+=(--fail-under "$fail_under"); fi
-        npx -y "mcpcheck@${{ inputs.version }}" ${{ inputs.target }} \
-          --transport "${{ inputs.transport }}" \
-          --fail-on "${{ inputs.fail-on }}" \
-          "${extra[@]}" \
-          --badge-file "${{ inputs.badge-path }}" \
-          --json-file "${{ inputs.report-path }}" \
-          --sarif-file "${{ inputs.sarif-path }}" \
+        args=()
+        if [ -n "$MCPCHECK_FAIL_UNDER" ]; then args+=(--fail-under "$MCPCHECK_FAIL_UNDER"); fi
+        if [ -n "$MCPCHECK_HEADERS" ]; then
+          while IFS= read -r line; do
+            line="${line%$'\r'}"
+            [ -n "$line" ] && args+=(--header "$line")
+          done <<< "$MCPCHECK_HEADERS"
+        fi
+        # shellcheck disable=SC2086  # target is a command string, split it into words on purpose
+        npx -y "mcpcheck@$MCPCHECK_VERSION" $MCPCHECK_TARGET \
+          --transport "$MCPCHECK_TRANSPORT" \
+          --fail-on "$MCPCHECK_FAIL_ON" \
+          "${args[@]}" \
+          --badge-file "$MCPCHECK_BADGE_PATH" \
+          --json-file "$MCPCHECK_REPORT_PATH" \
+          --sarif-file "$MCPCHECK_SARIF_PATH" \
           --markdown-file "mcpcheck-report.md"
         code=$?
         if [ -f mcpcheck-report.md ]; then

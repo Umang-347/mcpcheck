@@ -1,0 +1,49 @@
+name: Feature request
+description: Suggest an improvement to the CLI, config, reports, action, API, or docs.
+title: "feat: "
+labels: ["enhancement", "triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe the situation or friction — not just the solution.
+      placeholder: "When I audit our CI servers, I want to ... but today ..."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should mcpcheck do? Include flag names, config keys, output shapes, or mockups if you have them.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds or other designs you thought about.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - CLI / options
+        - Rules and scoring
+        - Config files / multi-server
+        - Output formats (console, JSON, Markdown, SARIF, HTML, badge)
+        - GitHub Action
+        - Programmatic API
+        - Docs / landing page
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: This request stays within the discovery-only design (mcpcheck must never call tools, read resources, or fetch prompts).
+          required: true
+        - label: I searched existing issues and this has not been requested yet.
+          required: true

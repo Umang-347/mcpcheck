@@ -24,3 +24,31 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
+
+  verify:
+    name: Docs, build & smoke (node 24)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run docs
+      - name: Check generated rule reference is committed
+        run: git diff --exit-code docs/rules.md
+      - run: npm run build
+      - name: Smoke-test the built CLI
+        run: |
+          node dist/cli.js examples/clean-server.mjs --fail-under 100 \
+            --badge-file /tmp/badge.svg --html-file /tmp/clean.html --json-file /tmp/clean.json
+          if node dist/cli.js examples/flawed-server.mjs > /dev/null 2>&1; then
+            echo "::error::expected examples/flawed-server.mjs to fail the default error policy"
+            exit 1
+          fi
+          node dist/cli.js examples/flawed-server.mjs --fail-on none \
+            --json-file /tmp/flawed.json --sarif-file /tmp/flawed.sarif --markdown-file /tmp/flawed.md --html-file /tmp/flawed.html
+          node dist/cli.js --config examples/mcpcheck.json --fail-on none --timeout 10000 --html-file /tmp/multi.html
+      - name: Check the npm package contents
+        run: npm pack --dry-run

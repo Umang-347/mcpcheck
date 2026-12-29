@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mcpcheck — trust scores &amp; badges for MCP servers</title>
+<meta name="description" content="mcpcheck audits Model Context Protocol servers against 25 rules for protocol, schema, safety and docs — and turns the result into a trust score, an SVG badge, a self-contained HTML report and SARIF for CI.">
+<meta name="theme-color" content="#0b0e14">
+<meta property="og:title" content="mcpcheck — trust scores &amp; badges for MCP servers">
+<meta property="og:description" content="Connect to any MCP server, read what it declares (never run its tools), and get a 0–100 trust score, a README badge, and CI-ready reports.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="report.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236f42c1'/%3E%3Cstop offset='1' stop-color='%230969da'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M16 6l8 3.5v6.8c0 5-3.4 8.4-8 10.2-4.6-1.8-8-5.2-8-10.2V9.5L16 6z' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linejoin='round'/%3E%3Cpath d='M12.6 16.2l2.4 2.4 4.4-4.6' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #0b0e14;
+  --bg-soft: #0e131c;
+  --card: #11161f;
+  --card-2: #151b26;
+  --border: #222a37;
+  --border-soft: #1a212d;
+  --text: #e6edf3;
+  --muted: #9198a1;
+  --muted-2: #6e7681;
+  --purple: #a371f7;
+  --purple-soft: rgba(163, 113, 247, .14);
+  --blue: #58a6ff;
+  --blue-soft: rgba(88, 166, 255, .13);
+  --green: #3fb950;
+  --green-soft: rgba(63, 185, 80, .13);
+  --amber: #d29922;
+  --amber-soft: rgba(210, 153, 34, .13);
+  --red: #f85149;
+  --red-soft: rgba(248, 81, 73, .13);
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --max: 1120px;
+  --radius: 16px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background:
+    radial-gradient(1000px 560px at 50% -180px, rgba(111, 66, 193, .28), transparent 70%),
+    radial-gradient(820px 460px at 92% 60px, rgba(9, 105, 218, .16), transparent 70%),
+    radial-gradient(700px 420px at 0% 320px, rgba(26, 127, 55, .07), transparent 70%),
+    var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--blue); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code, pre { font-family: var(--mono); }
+img { max-width: 100%; height: auto; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 6px; }
+.wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
+.skip { position: absolute; left: -9999px; top: 0; background: var(--card); padding: 10px 14px; border-radius: 8px; z-index: 20; }
+.skip:focus { left: 12px; top: 12px; }
+
+/* ---------- nav ---------- */
+.nav { position: sticky; top: 0; z-index: 10; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); background: rgba(11, 14, 20, .72); border-bottom: 1px solid rgba(34, 42, 55, .7); }
+.nav-in { max-width: var(--max); margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-weight: 700; font-size: 16.5px; letter-spacing: -.01em; }
+.brand:hover { text-decoration: none; }
+.mark { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg, #6f42c1, #0969da); display: grid; place-items: center; flex: none; box-shadow: 0 6px 18px -8px rgba(111, 66, 193, .9); }
+.brand .ver { font-size: 11.5px; font-weight: 600; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; margin-left: 2px; }
+.nav-links { display: flex; align-items: center; gap: 4px 22px; flex-wrap: wrap; font-size: 14px; }
+.nav-links a { color: var(--muted); font-weight: 500; }
+.nav-links a:hover { color: var(--text); text-decoration: none; }
+.nav-links .nav-cta { color: var(--text); border: 1px solid var(--border); background: var(--card); padding: 6px 13px; border-radius: 9px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; transition: border-color .15s ease, background .15s ease; }
+.nav-links .nav-cta:hover { border-color: #3a4557; background: var(--card-2); }
+
+/* ---------- hero ---------- */
+.hero { padding: 86px 0 40px; text-align: center; }
+.pill { display: inline-flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600; color: #c9d1d9; background: rgba(21, 27, 38, .8); border: 1px solid var(--border); padding: 5px 14px 5px 11px; border-radius: 999px; }
+.pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px rgba(63, 185, 80, .16); }
+.hero h1 { margin: 26px auto 0; font-size: clamp(2.55rem, 6.4vw, 4.45rem); line-height: 1.04; letter-spacing: -.042em; font-weight: 800; max-width: 15ch; }
+.grad { background: linear-gradient(95deg, #c9a2ff 0%, #79c0ff 52%, #62d9a8 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lede { margin: 24px auto 0; max-width: 720px; font-size: clamp(1.02rem, 1.5vw, 1.16rem); color: var(--muted); line-height: 1.65; }
+.lede strong { color: #d5dde6; font-weight: 600; }
+.cmd { margin: 32px auto 0; max-width: 760px; display: flex; align-items: center; gap: 12px; text-align: left; background: linear-gradient(180deg, #131924, #0f141d); border: 1px solid var(--border); border-radius: 14px; padding: 11px 11px 11px 18px; box-shadow: 0 24px 48px -28px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .03); }
+.cmd .sig { color: var(--green); font-family: var(--mono); font-size: 15px; font-weight: 700; flex: none; user-select: none; }
+.cmd code { flex: 1; min-width: 0; font-size: 13.5px; color: #dbe4ee; background: none; white-space: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+.cmd code::-webkit-scrollbar { display: none; }
+.copy { flex: none; font-family: var(--sans); font-size: 12.5px; font-weight: 600; color: #c9d1d9; background: var(--card-2); border: 1px solid var(--border); border-radius: 9px; padding: 6px 12px; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+.copy:hover { background: #1c2432; border-color: #354154; color: #fff; }
+.copy.done { color: var(--green); border-color: rgba(63, 185, 80, .45); }
+.hero-actions { margin-top: 26px; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 20px; border-radius: 11px; font-size: 14.5px; font-weight: 650; border: 1px solid transparent; transition: transform .15s ease, background .15s ease, border-color .15s ease, box-shadow .15s ease; }
+.btn:hover { text-decoration: none; transform: translateY(-1px); }
+.btn.primary { background: linear-gradient(135deg, #8a63e8, #4d8ef7); color: #fff; box-shadow: 0 14px 32px -14px rgba(109, 94, 245, .85), inset 0 1px 0 rgba(255, 255, 255, .22); }
+.btn.primary:hover { box-shadow: 0 18px 38px -14px rgba(109, 94, 245, 1), inset 0 1px 0 rgba(255, 255, 255, .22); }
+.btn.ghost { background: rgba(17, 22, 31, .8); border-color: var(--border); color: #d5dde6; }
+.btn.ghost:hover { border-color: #384355; background: var(--card-2); }
+.hero-facts { list-style: none; margin: 26px auto 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; color: var(--muted); font-size: 13px; }
+.hero-facts li { display: inline-flex; align-items: center; gap: 7px; }
+.hero-facts li::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--muted-2); }
+
+/* ---------- showcase ---------- */
+.showcase { padding: 26px 0 8px; }
+.shot { position: relative; max-width: 1020px; margin: 0 auto; border-radius: 20px; border: 1px solid #273141; background: #0b0e14; box-shadow: 0 0 0 1px rgba(255, 255, 255, .02), 0 40px 90px -40px rgba(0, 0, 0, .95), 0 0 90px -30px rgba(111, 66, 193, .45); overflow: hidden; transition: transform .2s ease, box-shadow .2s ease; }
+.shot:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(255, 255, 255, .03), 0 46px 100px -40px rgba(0, 0, 0, .95), 0 0 110px -30px rgba(111, 66, 193, .6); }
+.shot a { display: block; }
+.shot img { display: block; width: 100%; }
+.caption { max-width: 760px; margin: 20px auto 0; text-align: center; color: var(--muted); font-size: 13.5px; }
+
+/* ---------- stats ---------- */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 54px; }
+.stat { background: linear-gradient(180deg, rgba(21, 27, 38, .85), rgba(15, 20, 29, .85)); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 20px 22px 18px; }
+.stat strong { display: block; font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-weight: 800; background: linear-gradient(120deg, #d7c3ff, #8fc7ff 65%, #7fe3bd); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.stat span { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+
+/* ---------- sections ---------- */
+section.block { padding: 86px 0 0; }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--purple); margin-bottom: 12px; }
+h2 { margin: 0; font-size: clamp(1.85rem, 3.6vw, 2.6rem); line-height: 1.12; letter-spacing: -.03em; font-weight: 780; }
+.sub { margin: 16px 0 0; max-width: 700px; color: var(--muted); font-size: 16px; line-height: 1.65; }
+.section-head { margin-bottom: 36px; }
+.section-head.center { text-align: center; }
+.section-head.center .sub { margin-left: auto; margin-right: auto; }
+
+/* ---------- features ---------- */
+.features { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.feature { background: linear-gradient(180deg, rgba(22, 28, 40, .78), rgba(15, 20, 29, .78)); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 20px 20px 19px; transition: border-color .18s ease, transform .18s ease, background .18s ease; }
+.feature:hover { border-color: #2e394a; transform: translateY(-2px); }
+.icon { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; margin-bottom: 15px; }
+.icon svg { width: 19px; height: 19px; }
+.tint-purple { background: var(--purple-soft); color: #c4a1ff; }
+.tint-blue { background: var(--blue-soft); color: #79c0ff; }
+.tint-green { background: var(--green-soft); color: #56d364; }
+.tint-amber { background: var(--amber-soft); color: #e3b341; }
+.tint-red { background: var(--red-soft); color: #ff7b72; }
+.feature h3 { margin: 0 0 7px; font-size: 15.5px; font-weight: 680; letter-spacing: -.01em; }
+.feature p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.58; }
+.feature code { font-size: 12px; color: #c9d1d9; background: #1a2130; padding: 1px 5px; border-radius: 5px; }
+
+/* ---------- quick start ---------- */
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.step h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 15.5px; font-weight: 680; }
+.step-num { width: 25px; height: 25px; border-radius: 8px; display: grid; place-items: center; font-size: 12.5px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #6f42c1, #0969da); flex: none; }
+.code { background: linear-gradient(180deg, #101520, #0d1219); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; box-shadow: 0 20px 44px -30px rgba(0, 0, 0, .9); }
+.code-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 15px; border-bottom: 1px solid var(--border-soft); background: rgba(255, 255, 255, .015); }
+.code-title { font-family: var(--mono); font-size: 11.5px; color: var(--muted); letter-spacing: .01em; display: inline-flex; align-items: center; gap: 8px; }
+.code-title::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #3a4557; box-shadow: 11px 0 0 #2b3443; margin-right: 11px; }
+.code pre { margin: 0; padding: 15px 16px 16px; overflow-x: auto; font-size: 12.6px; line-height: 1.7; color: #cbd5e1; tab-size: 2; }
+.code pre code { font-family: var(--mono); }
+.code .c { color: #6e7f95; }
+.code .k { color: #d2a8ff; }
+.code .s { color: #a5d6ff; }
+.code .f { color: #79c0ff; }
+.code .g { color: #7ee787; }
+.code .y { color: #ffd580; }
+.step-note { margin: 11px 2px 0; color: var(--muted); font-size: 13px; }
+
+/* ---------- config ---------- */
+.split { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: 34px; align-items: start; }
+.points { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 15px; }
+.points li { display: flex; gap: 12px; align-items: flex-start; color: var(--muted); font-size: 14.5px; line-height: 1.58; }
+.points strong { color: var(--text); font-weight: 620; }
+.check { flex: none; width: 20px; height: 20px; margin-top: 2px; border-radius: 6px; background: var(--green-soft); color: var(--green); display: grid; place-items: center; }
+.check svg { width: 12px; height: 12px; }
+.tag-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.tag { font-size: 12px; font-weight: 600; color: var(--muted); border: 1px solid var(--border); background: var(--card); border-radius: 999px; padding: 4px 11px; }
+.inline-code { font-family: var(--mono); font-size: 12.8px; background: #171e2a; border: 1px solid var(--border-soft); border-radius: 6px; padding: 1px 6px; color: #d5dde6; }
+
+/* ---------- scoring ---------- */
+.score-grid { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 16px; align-items: stretch; }
+.panel { background: linear-gradient(180deg, rgba(22, 28, 40, .78), rgba(15, 20, 29, .78)); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 24px 24px 22px; }
+.panel h3 { margin: 0 0 16px; font-size: 15px; font-weight: 680; }
+.legend { display: grid; gap: 10px; }
+.legend-row { display: grid; grid-template-columns: 74px 1fr auto; align-items: center; gap: 12px; font-size: 13.5px; }
+.legend-row .sev-name { display: inline-flex; align-items: center; gap: 7px; font-weight: 650; font-family: var(--mono); font-size: 12.5px; }
+.legend-row .bar { height: 7px; border-radius: 999px; background: #1c2432; overflow: hidden; }
+.legend-row .bar span { display: block; height: 100%; border-radius: 999px; }
+.legend-row .pts { font-family: var(--mono); font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.grade-row { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border-soft); display: flex; flex-wrap: wrap; gap: 8px; }
+.grade { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); background: #151c28; border: 1px solid var(--border); border-radius: 9px; padding: 5px 9px; font-variant-numeric: tabular-nums; }
+.grade b { font-weight: 800; font-size: 12.5px; }
+.g-a { color: #56d364; } .g-b { color: #a4d34a; } .g-c { color: #e3b341; } .g-d { color: #f0883e; } .g-f { color: #ff7b72; }
+.penalty-note { margin: 16px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.cats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; height: 100%; }
+.cat { background: var(--card-2); border: 1px solid var(--border-soft); border-radius: 13px; padding: 15px 16px 14px; }
+.cat-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.cat h4 { margin: 0; font-size: 14px; font-weight: 680; }
+.cat .count { font-family: var(--mono); font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.cat p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.cat .range { display: inline-block; margin-top: 10px; font-family: var(--mono); font-size: 11px; color: #a9b4c2; background: #1b2331; border-radius: 6px; padding: 2px 7px; }
+
+/* ---------- rules ---------- */
+.rules-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; align-items: start; }
+.rules-col { background: linear-gradient(180deg, rgba(22, 28, 40, .78), rgba(15, 20, 29, .78)); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 18px 14px 12px; }
+.rules-col h3 { margin: 0 4px 4px; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rules-col h3 span { font-family: var(--mono); font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.rules-col > p { margin: 0 4px 12px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.rule { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 9px; color: var(--text); font-size: 13px; border: 1px solid transparent; }
+.rule:hover { text-decoration: none; background: #1a2230; border-color: var(--border); }
+.rule code { font-family: var(--mono); font-size: 11.5px; font-weight: 600; color: #9fb0c6; width: 49px; flex: none; }
+.rule .name { flex: 1; min-width: 0; color: #cfd8e3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sev { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.sev-error { background: var(--red); box-shadow: 0 0 0 3px var(--red-soft); }
+.sev-warn { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-soft); }
+.sev-info { background: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
+.rules-foot { margin-top: 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 13px; }
+.sev-legend { display: inline-flex; flex-wrap: wrap; gap: 16px; }
+.sev-legend span { display: inline-flex; align-items: center; gap: 7px; }
+
+/* ---------- cta ---------- */
+.cta { margin: 96px 0 0; padding: 46px 30px 44px; text-align: center; position: relative; overflow: hidden; border: 1px solid #2a3444; border-radius: 22px; background: radial-gradient(600px 260px at 50% 0%, rgba(111, 66, 193, .32), transparent 70%), linear-gradient(180deg, #131a26, #0e131c); box-shadow: 0 30px 70px -40px rgba(0, 0, 0, .9); }
+.cta::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, #6f42c1, #0969da, #1a7f37); }
+.cta h2 { font-size: clamp(1.7rem, 3.2vw, 2.3rem); }
+.cta p { margin: 12px auto 0; max-width: 560px; color: var(--muted); font-size: 15px; }
+.cta .cmd { margin-top: 26px; max-width: 560px; }
+.cta-links { margin-top: 22px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; font-size: 13.5px; }
+.cta-links a { color: var(--muted); }
+.cta-links a:hover { color: var(--text); }
+
+/* ---------- footer ---------- */
+footer { margin-top: 64px; border-top: 1px solid var(--border-soft); padding: 34px 0 46px; color: var(--muted); font-size: 13.5px; }
+.foot-grid { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 26px; }
+.foot-brand { max-width: 340px; }
+.foot-brand .brand { font-size: 15.5px; }
+.foot-brand p { margin: 12px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.foot-cols { display: flex; flex-wrap: wrap; gap: 28px 56px; }
+.foot-col h4 { margin: 0 0 10px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #aab4c0; font-weight: 700; }
+.foot-col a { display: block; color: var(--muted); padding: 3px 0; font-size: 13.5px; }
+.foot-col a:hover { color: var(--text); }
+.foot-bottom { margin-top: 30px; padding-top: 18px; border-top: 1px solid var(--border-soft); display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; font-size: 12.5px; color: var(--muted-2); }
+
+/* ---------- responsive ---------- */
+.split > *, .score-grid > *, .steps > *, .features > *, .rules-grid > *, .cats > * { min-width: 0; }
+@media (max-width: 1000px) {
+  .features { grid-template-columns: repeat(2, 1fr); }
+  .rules-grid { grid-template-columns: repeat(2, 1fr); }
+  .steps { grid-template-columns: 1fr; }
+  .split { grid-template-columns: 1fr; gap: 26px; }
+  .score-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .nav-links a:not(.nav-cta) { display: none; }
+  .hero { padding-top: 60px; }
+  .cmd { flex-wrap: nowrap; padding-left: 14px; }
+  .cmd code { font-size: 12.3px; }
+  .stats { grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 40px; }
+  .stat { padding: 16px 16px 14px; }
+  .stat strong { font-size: 25px; }
+  section.block { padding-top: 66px; }
+  .cta { margin-top: 72px; padding: 34px 18px 32px; }
+}
+@media (max-width: 560px) {
+  .wrap { padding: 0 16px; }
+  .nav-in { padding: 10px 16px; }
+  .features, .rules-grid, .cats { grid-template-columns: 1fr; }
+  .hero-facts { gap: 6px 14px; }
+  .feature { padding: 18px; }
+  .panel { padding: 18px 16px; }
+  .legend-row { grid-template-columns: 70px 1fr auto; gap: 8px; }
+  .code pre { font-size: 12px; padding: 13px 13px 14px; }
+  .foot-cols { gap: 22px 36px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="#top" aria-label="mcpcheck home">
+      <span class="mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></span>
+      mcpcheck <span class="ver">v0.1.0</span>
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#features">Features</a>
+      <a href="#quickstart">Quick start</a>
+      <a href="#config">Config</a>
+      <a href="#scoring">Scoring</a>
+      <a href="#rules">Rules</a>
+      <a href="report.html">Demo report</a>
+      <a class="nav-cta" href="https://github.com/Umang-347/mcpcheck" aria-label="mcpcheck on GitHub">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <!-- ================= HERO ================= -->
+  <section class="hero" id="top">
+    <div class="wrap">
+      <div class="pill"><span class="dot" aria-hidden="true"></span> Open-source MCP server linter · 25 rules · zero tools executed</div>
+      <h1>Ship MCP servers <span class="grad">people can trust.</span></h1>
+      <p class="lede"><strong>mcpcheck</strong> connects to any Model Context Protocol server, reads only what it declares — never calling a single tool — and scores it against 25 checks for protocol, schema, safety, and docs. Then it hands you a README badge, a self-contained HTML report, and SARIF for CI.</p>
+
+      <div class="cmd" role="group" aria-label="Install command">
+        <span class="sig" aria-hidden="true">$</span>
+        <code id="cmd-main">npx -y mcpcheck npx -y @modelcontextprotocol/server-everything</code>
+        <button class="copy" type="button" data-copy="cmd-main" aria-label="Copy install command">Copy</button>
+      </div>
+
+      <div class="hero-actions">
+        <a class="btn primary" href="#quickstart">Get started in 30 seconds</a>
+        <a class="btn ghost" href="report.html">Open the sample report <span aria-hidden="true">→</span></a>
+        <a class="btn ghost" href="#rules">Browse 25 rules</a>
+      </div>
+
+      <ul class="hero-facts">
+        <li>stdio · Streamable HTTP · SSE</li>
+        <li>Node ≥ 18</li>
+        <li>CLI + GitHub Action + API</li>
+        <li>MIT licensed</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ================= SHOWCASE ================= -->
+  <section class="showcase" aria-label="Sample HTML report">
+    <div class="wrap">
+      <div class="shot">
+        <a href="report.html" aria-label="Open the full sample HTML report">
+          <img src="report.png" width="1100" height="1263" alt="mcpcheck HTML report for the flawed example server: 15/100 grade F, 7 errors, 12 warnings, 22 info findings, category score bars, and findings grouped by rule with evidence and fixes.">
+        </a>
+      </div>
+      <p class="caption">A real audit of <span class="inline-code">examples/flawed-server.mjs</span> rendered with <span class="inline-code">--html-file</span>. Inline CSS, no scripts, no external requests, light &amp; dark aware. <a href="report.html">Open the live demo →</a></p>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <div class="stats" role="list" aria-label="mcpcheck at a glance">
+      <div class="stat" role="listitem"><strong>25</strong><span>rules across protocol, schema, safety &amp; docs</span></div>
+      <div class="stat" role="listitem"><strong>6</strong><span>output formats: console, JSON, SARIF, Markdown, HTML, SVG badge</span></div>
+      <div class="stat" role="listitem"><strong>3</strong><span>config dialects: mcpcheck, Claude Desktop / Cursor, VS Code</span></div>
+      <div class="stat" role="listitem"><strong>0</strong><span>tools, resources or prompts ever executed</span></div>
+    </div>
+  </div>
+
+  <!-- ================= FEATURES ================= -->
+  <section class="block" id="features">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="eyebrow">Why mcpcheck</div>
+        <h2>Everything you need to prove an MCP server is worth installing.</h2>
+        <p class="sub">Agents pick tools from their descriptions. mcpcheck checks the exact surface a model reads — and turns the result into artifacts you can put in a README, a PR, or a security review.</p>
+      </div>
+
+      <div class="features">
+        <article class="feature">
+          <div class="icon tint-green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></div>
+          <h3>Reads declarations, never runs tools</h3>
+          <p>Discovery only — <code>initialize</code>, <code>ping</code>, and the <code>list</code> methods. A hostile server cannot turn an audit into a tool call.</p>
+        </article>
+        <article class="feature">
+          <div class="icon tint-purple" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg></div>
+          <h3>25 checks in four categories</h3>
+          <p>Handshake and capabilities, JSON Schema quality, prompt-injection &amp; exfiltration patterns, resource and prompt metadata.</p>
+        </article>
+        <article class="feature">
+          <div class="icon tint-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg></div>
+          <h3>Reports people actually open</h3>
+          <p>A gauge, category bars, and findings grouped by rule with evidence and a concrete fix. Self-contained HTML, plus console, Markdown, JSON and SARIF.</p>
+        </article>
+        <article class="feature">
+          <div class="icon tint-amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M7 8h10v4a5 5 0 0 1-10 0V8z"/><path d="M12 17v5"/></svg></div>
+          <h3>Every transport, one command</h3>
+          <p>Spawn a stdio server, or point at a Streamable HTTP or SSE endpoint with custom headers. Flags after the server command pass straight through.</p>
+        </article>
+        <article class="feature">
+          <div class="icon tint-purple" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg></div>
+          <h3>Bring your existing config</h3>
+          <p>Drop in a Claude Desktop, Cursor, or VS Code <code>mcp.json</code> — or an <code>mcpcheck.json</code> — and audit every server concurrently. CI gates on the worst score.</p>
+        </article>
+        <article class="feature">
+          <div class="icon tint-green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M8.5 12.5L7 22l5-3 5 3-1.5-9.5"/></svg></div>
+          <h3>Badges &amp; CI that fit</h3>
+          <p>A shields-style SVG badge with no network calls, SARIF for GitHub code scanning, and exit codes driven by severity or minimum score.</p>
+        </article>
+        <article class="feature">
+          <div class="icon tint-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18"/><path d="M5 5l14 14M19 5L5 19"/></svg></div>
+          <h3>Deterministic, not vibes</h3>
+          <p>Same declarations in, same score out. No LLM judge, no account, no telemetry — static analysis on top of a real MCP handshake.</p>
+        </article>
+        <article class="feature">
+          <div class="icon tint-red" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></div>
+          <h3>Skip rules on purpose</h3>
+          <p><code>--ignore</code> takes validated rule IDs in the CLI or config. Ignored rules vanish from findings, scores and SARIF — and are recorded in the report.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= QUICK START ================= -->
+  <section class="block" id="quickstart">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="eyebrow">Quick start</div>
+        <h2>From zero to a trust badge in three commands.</h2>
+        <p class="sub">No config file required. If you can start your server from a terminal, mcpcheck can audit it.</p>
+      </div>
+
+      <div class="steps">
+        <div class="step">
+          <h3><span class="step-num" aria-hidden="true">1</span> Audit anything</h3>
+          <div class="code">
+            <div class="code-head"><span class="code-title">terminal</span><button class="copy" type="button" data-copy="code-audit">Copy</button></div>
+<pre id="code-audit"><code><span class="c"># stdio (trailing flags pass through)</span>
+npx -y mcpcheck node dist/server.js
+
+<span class="c"># remote</span>
+npx -y mcpcheck https://example.com/mcp \
+  -H <span class="s">"Authorization: Bearer $TOKEN"</span>
+
+<span class="c"># bundled examples</span>
+npx -y mcpcheck examples/clean-server.mjs
+<span class="g"># → 100/100 A+</span>
+npx -y mcpcheck examples/flawed-server.mjs
+<span class="k"># → 15/100 F</span></code></pre>
+          </div>
+          <p class="step-note">Exit codes: <span class="inline-code">0</span> passed · <span class="inline-code">1</span> policy failed · <span class="inline-code">2</span> usage or connection error.</p>
+        </div>
+
+        <div class="step">
+          <h3><span class="step-num" aria-hidden="true">2</span> Write every artifact</h3>
+          <div class="code">
+            <div class="code-head"><span class="code-title">terminal</span><button class="copy" type="button" data-copy="code-artifacts">Copy</button></div>
+<pre id="code-artifacts"><code>npx -y mcpcheck node dist/server.js \
+  --badge-file mcpcheck-badge.svg \
+  --html-file mcpcheck-report.html \
+  --json-file mcpcheck-report.json \
+  --sarif-file mcpcheck-report.sarif \
+  --markdown-file mcpcheck-report.md \
+  --fail-under 80</code></pre>
+          </div>
+          <p class="step-note">One flag per format. Use <span class="inline-code">--html</span>, <span class="inline-code">--markdown</span>, <span class="inline-code">--sarif</span> or <span class="inline-code">--json</span> to print to stdout instead.</p>
+        </div>
+
+        <div class="step">
+          <h3><span class="step-num" aria-hidden="true">3</span> Gate pull requests</h3>
+          <div class="code">
+            <div class="code-head"><span class="code-title">.github/workflows/mcpcheck.yml</span><button class="copy" type="button" data-copy="code-action">Copy</button></div>
+<pre id="code-action"><code><span class="k">-</span> <span class="f">uses</span>: <span class="g">actions/checkout@v4</span>
+<span class="k">-</span> <span class="f">uses</span>: <span class="g">actions/setup-node@v4</span>
+  <span class="f">with</span>:
+    <span class="f">node-version</span>: <span class="s">22</span>
+<span class="k">-</span> <span class="f">run</span>: <span class="s">npm ci &amp;&amp; npm run build</span>
+<span class="k">-</span> <span class="f">uses</span>: <span class="g">Umang-347/mcpcheck@main</span>
+  <span class="f">with</span>:
+    <span class="f">target</span>: <span class="s">"node dist/server.js"</span>
+    <span class="f">fail-under</span>: <span class="s">"80"</span>
+    <span class="f">badge-path</span>: <span class="s">mcpcheck-badge.svg</span></code></pre>
+          </div>
+          <p class="step-note">The action writes JSON, SARIF, HTML and Markdown, appends a summary to the job page, and exposes <span class="inline-code">score</span> and <span class="inline-code">grade</span> outputs.</p>
+        </div>
+      </div>
+
+      <div class="rules-foot" style="margin-top: 30px;">
+        <span>Want the full option list, programmatic API and rule reference?</span>
+        <span><a href="https://github.com/Umang-347/mcpcheck#readme">Read the docs on GitHub →</a></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CONFIG ================= -->
+  <section class="block" id="config">
+    <div class="wrap">
+      <div class="split">
+        <div>
+          <div class="eyebrow">Multi-server audits</div>
+          <h2>Point it at your config. Audit everything.</h2>
+          <p class="sub">Keep one <span class="inline-code">mcpcheck.json</span> — or reuse the config your client already has. Run <span class="inline-code">mcpcheck</span> with no target and it discovers the file automatically.</p>
+          <ul class="points">
+            <li><span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span><span><strong>Three dialects, zero conversion.</strong> Native <span class="inline-code">servers</span>, Claude Desktop / Cursor <span class="inline-code">mcpServers</span>, and VS Code <span class="inline-code">servers</span> with <span class="inline-code">type</span>, <span class="inline-code">url</span>, and <span class="inline-code">headers</span>.</span></li>
+            <li><span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span><span><strong>One shared policy.</strong> Set <span class="inline-code">ignore</span>, <span class="inline-code">failOn</span>, <span class="inline-code">failUnder</span>, <span class="inline-code">timeout</span>, and <span class="inline-code">concurrency</span> once. Explicit CLI flags always win.</span></li>
+            <li><span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span><span><strong>Worst score wins.</strong> The combined score is the lowest server score, the report also carries the average, and any unreachable server exits <span class="inline-code">2</span>.</span></li>
+            <li><span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span><span><strong>Single server? Plain report.</strong> A config with one target produces the same single-server report as the CLI — no wrapper to unwrap.</span></li>
+          </ul>
+          <div class="tag-row">
+            <span class="tag">.mcpcheckrc.json</span>
+            <span class="tag">mcpcheck.json</span>
+            <span class="tag">claude_desktop_config.json</span>
+            <span class="tag">.cursor/mcp.json</span>
+            <span class="tag">.vscode/mcp.json</span>
+            <span class="tag">--config &lt;file&gt;</span>
+          </div>
+        </div>
+
+        <div>
+          <div class="code">
+            <div class="code-head"><span class="code-title">mcpcheck.json</span><button class="copy" type="button" data-copy="code-config">Copy</button></div>
+<pre id="code-config"><code>{
+  <span class="f">"servers"</span>: {
+    <span class="f">"weather"</span>: {
+      <span class="f">"command"</span>: <span class="s">"node"</span>,
+      <span class="f">"args"</span>: [<span class="s">"dist/server.js"</span>],
+      <span class="f">"env"</span>: { <span class="f">"LOG_LEVEL"</span>: <span class="s">"info"</span> }
+    },
+    <span class="f">"billing"</span>: {
+      <span class="f">"url"</span>: <span class="s">"https://billing.example.com/mcp"</span>,
+      <span class="f">"headers"</span>: { <span class="f">"Authorization"</span>: <span class="s">"Bearer …"</span> }
+    },
+    <span class="f">"quick"</span>: <span class="s">"npx -y @modelcontextprotocol/server-everything"</span>
+  },
+  <span class="f">"ignore"</span>: [<span class="s">"MCP208"</span>],
+  <span class="f">"failOn"</span>: <span class="s">"warn"</span>,
+  <span class="f">"failUnder"</span>: <span class="s">80</span>,
+  <span class="f">"timeout"</span>: <span class="s">15000</span>,
+  <span class="f">"concurrency"</span>: <span class="s">4</span>
+}</code></pre>
+          </div>
+          <div class="code" style="margin-top: 14px;">
+            <div class="code-head"><span class="code-title">terminal</span><button class="copy" type="button" data-copy="code-config-cli">Copy</button></div>
+<pre id="code-config-cli"><code><span class="c"># auto-discovered from the current directory</span>
+npx -y mcpcheck
+
+<span class="c"># or point at any config explicitly</span>
+npx -y mcpcheck --config ./examples/mcpcheck.json --html-file report.html</code></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SCORING ================= -->
+  <section class="block" id="scoring">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="eyebrow">Scoring</div>
+        <h2>A score you can explain to your team.</h2>
+        <p class="sub">Start at 100. Each rule deducts points once when it fires, no matter how many findings it produced — so one messy tool cannot bury the rest of the report.</p>
+      </div>
+
+      <div class="score-grid">
+        <div class="panel">
+          <h3>Penalties &amp; grades</h3>
+          <div class="legend">
+            <div class="legend-row"><span class="sev-name"><span class="sev sev-error"></span>error</span><span class="bar"><span style="width:100%;background:var(--red)"></span></span><span class="pts">−10 pts</span></div>
+            <div class="legend-row"><span class="sev-name"><span class="sev sev-warn"></span>warn</span><span class="bar"><span style="width:40%;background:var(--amber)"></span></span><span class="pts">−4 pts</span></div>
+            <div class="legend-row"><span class="sev-name"><span class="sev sev-info"></span>info</span><span class="bar"><span style="width:10%;background:var(--blue)"></span></span><span class="pts">−1 pt</span></div>
+          </div>
+          <div class="grade-row" aria-label="Grade bands">
+            <span class="grade"><b class="g-a">A+</b> 95–100</span>
+            <span class="grade"><b class="g-a">A</b> 90–94</span>
+            <span class="grade"><b class="g-b">B</b> 80–89</span>
+            <span class="grade"><b class="g-c">C</b> 70–79</span>
+            <span class="grade"><b class="g-d">D</b> 60–69</span>
+            <span class="grade"><b class="g-f">F</b> 0–59</span>
+          </div>
+          <p class="penalty-note">Every category is scored the same way from its own rules, so the HTML and console reports show exactly where a server is strong and where it needs work. &ldquo;Advisory&rdquo; capabilities such as shell access are warnings, not errors — declare them honestly, then gate with <span class="inline-code">--fail-on</span> or <span class="inline-code">--fail-under</span>.</p>
+        </div>
+
+        <div class="cats">
+          <div class="cat">
+            <div class="cat-top"><h4>Protocol &amp; lifecycle</h4><span class="count">5 rules</span></div>
+            <p>Identity, advertised capabilities, a healthy ping, list completeness, and self-describing server metadata.</p>
+            <span class="range">MCP101 – MCP106</span>
+          </div>
+          <div class="cat">
+            <div class="cat-top"><h4>Tool schema &amp; docs</h4><span class="count">10 rules</span></div>
+            <p>Descriptions a model can act on, clean parameter docs, strict JSON Schema, annotations, output schemas and titles.</p>
+            <span class="range">MCP201 – MCP210</span>
+          </div>
+          <div class="cat">
+            <div class="cat-top"><h4>Safety &amp; security</h4><span class="count">6 rules</span></div>
+            <p>Prompt-injection phrases, hidden Unicode and encoded blobs, suspicious endpoints, dangerous capabilities, exfiltration.</p>
+            <span class="range">MCP301 – MCP306</span>
+          </div>
+          <div class="cat">
+            <div class="cat-top"><h4>Resources &amp; prompts</h4><span class="count">4 rules</span></div>
+            <p>Usage instructions, resource descriptions and MIME types, valid URI schemes, and documented prompt arguments.</p>
+            <span class="range">MCP104 · MCP401 – MCP403</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= RULES ================= -->
+  <section class="block" id="rules">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="eyebrow">The rulebook</div>
+        <h2>25 rules. Every one documented with a fix.</h2>
+        <p class="sub">Transparent, deterministic, and easy to extend. Click any rule for its rationale, examples and remediation steps.</p>
+      </div>
+
+      <div class="rules-grid">
+        <div class="rules-col">
+          <h3>Protocol <span>5</span></h3>
+          <p>Does the server speak MCP properly and describe itself?</p>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp101"><code>MCP101</code><span class="name">server-info</span><span class="sev sev-error" title="error"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp102"><code>MCP102</code><span class="name">capabilities</span><span class="sev sev-warn" title="warning"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp103"><code>MCP103</code><span class="name">ping</span><span class="sev sev-warn" title="warning"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp105"><code>MCP105</code><span class="name">list-complete</span><span class="sev sev-warn" title="warning"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp106"><code>MCP106</code><span class="name">server-metadata</span><span class="sev sev-info" title="info"></span></a>
+        </div>
+
+        <div class="rules-col">
+          <h3>Schema <span>10</span></h3>
+          <p>Can a model choose and call each tool correctly?</p>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp201"><code>MCP201</code><span class="name">tool-description</span><span class="sev sev-error" title="error"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp202"><code>MCP202</code><span class="name">tool-description-quality</span><span class="sev sev-warn" title="warning"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp203"><code>MCP203</code><span class="name">tool-name</span><span class="sev sev-warn" title="warning"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp204"><code>MCP204</code><span class="name">input-schema</span><span class="sev sev-error" title="error"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp205"><code>MCP205</code><span class="name">param-description</span><span class="sev sev-warn" title="warning"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp206"><code>MCP206</code><span class="name">required-fields</span><span class="sev sev-error" title="error"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp207"><code>MCP207</code><span class="name">behavior-annotations</span><span class="sev sev-warn" title="warning"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp208"><code>MCP208</code><span class="name">additional-properties</span><span class="sev sev-info" title="info"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp209"><code>MCP209</code><span class="name">output-schema</span><span class="sev sev-info" title="info"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp210"><code>MCP210</code><span class="name">tool-title</span><span class="sev sev-info" title="info"></span></a>
+        </div>
+
+        <div class="rules-col">
+          <h3>Safety <span>6</span></h3>
+          <p>Could the declared text or capabilities harm a user?</p>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp301"><code>MCP301</code><span class="name">prompt-injection</span><span class="sev sev-error" title="error"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp302"><code>MCP302</code><span class="name">hidden-content</span><span class="sev sev-error" title="error"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp303"><code>MCP303</code><span class="name">suspicious-url</span><span class="sev sev-error" title="error"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp304"><code>MCP304</code><span class="name">dangerous-capability</span><span class="sev sev-warn" title="warning"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp305"><code>MCP305</code><span class="name">arbitrary-url-input</span><span class="sev sev-warn" title="warning"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp306"><code>MCP306</code><span class="name">context-exfiltration</span><span class="sev sev-warn" title="warning"></span></a>
+        </div>
+
+        <div class="rules-col">
+          <h3>Docs <span>4</span></h3>
+          <p>Are resources, prompts and usage instructions ready for clients?</p>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp104"><code>MCP104</code><span class="name">instructions</span><span class="sev sev-info" title="info"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp401"><code>MCP401</code><span class="name">resource-metadata</span><span class="sev sev-info" title="info"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp402"><code>MCP402</code><span class="name">prompt-metadata</span><span class="sev sev-info" title="info"></span></a>
+          <a class="rule" href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md#mcp403"><code>MCP403</code><span class="name">resource-uri</span><span class="sev sev-info" title="info"></span></a>
+        </div>
+      </div>
+
+      <div class="rules-foot">
+        <span class="sev-legend" aria-label="Severity legend">
+          <span><span class="sev sev-error"></span>error · −10</span>
+          <span><span class="sev sev-warn"></span>warning · −4</span>
+          <span><span class="sev sev-info"></span>info · −1</span>
+        </span>
+        <span>Something missing? <a href="https://github.com/Umang-347/mcpcheck/issues/new/choose">Propose a rule →</a></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CTA ================= -->
+  <div class="wrap">
+    <section class="cta" aria-labelledby="cta-title">
+      <div class="eyebrow">Ready when you are</div>
+      <h2 id="cta-title">See your server&rsquo;s score in 30 seconds.</h2>
+      <p>Audit it locally, fix what matters, then let CI keep it honest and put the badge in your README.</p>
+      <div class="cmd" role="group" aria-label="Run mcpcheck">
+        <span class="sig" aria-hidden="true">$</span>
+        <code id="cmd-cta">npx -y mcpcheck node dist/server.js --badge</code>
+        <button class="copy" type="button" data-copy="cmd-cta" aria-label="Copy command">Copy</button>
+      </div>
+      <div class="cta-links">
+        <a href="https://github.com/Umang-347/mcpcheck">GitHub repository</a>
+        <a href="https://www.npmjs.com/package/mcpcheck">npm package</a>
+        <a href="https://github.com/Umang-347/mcpcheck/blob/main/CONTRIBUTING.md">Contributing</a>
+        <a href="https://github.com/Umang-347/mcpcheck/issues">Report an issue</a>
+        <a href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md">Rule reference</a>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="#top">
+          <span class="mark" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></span>
+          mcpcheck
+        </a>
+        <p>Trust scores, reports and badges for Model Context Protocol servers. Static audit of declared metadata — no tools are ever executed.</p>
+      </div>
+      <div class="foot-cols">
+        <div class="foot-col">
+          <h4>Product</h4>
+          <a href="#features">Features</a>
+          <a href="#quickstart">Quick start</a>
+          <a href="#config">Configuration</a>
+          <a href="#scoring">Scoring</a>
+          <a href="report.html">Sample HTML report</a>
+        </div>
+        <div class="foot-col">
+          <h4>Docs</h4>
+          <a href="https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md">All 25 rules</a>
+          <a href="https://github.com/Umang-347/mcpcheck#readme">README</a>
+          <a href="https://github.com/Umang-347/mcpcheck/blob/main/CHANGELOG.md">Changelog</a>
+          <a href="demo.svg">Console demo (SVG)</a>
+          <a href="https://github.com/Umang-347/mcpcheck/blob/main/action.yml">GitHub Action</a>
+        </div>
+        <div class="foot-col">
+          <h4>Community</h4>
+          <a href="https://github.com/Umang-347/mcpcheck">GitHub</a>
+          <a href="https://github.com/Umang-347/mcpcheck/issues">Issues</a>
+          <a href="https://github.com/Umang-347/mcpcheck/blob/main/CONTRIBUTING.md">Contributing</a>
+          <a href="https://github.com/Umang-347/mcpcheck/blob/main/SECURITY.md">Security policy</a>
+          <a href="https://www.npmjs.com/package/mcpcheck">npm</a>
+        </div>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 Umang Gupta · MIT License</span>
+      <span>Built on the official @modelcontextprotocol/sdk · No telemetry, no accounts, no network calls beyond your server.</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  function fallbackCopy(text) {
+    var area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (err) { ok = false; }
+    document.body.removeChild(area);
+    return ok;
+  }
+  function flash(button) {
+    var label = button.getAttribute("data-label") || button.textContent;
+    button.setAttribute("data-label", label);
+    button.textContent = "Copied!";
+    button.classList.add("done");
+    window.clearTimeout(Number(button.getAttribute("data-timer") || 0));
+    var timer = window.setTimeout(function () {
+      button.textContent = label;
+      button.classList.remove("done");
+    }, 1800);
+    button.setAttribute("data-timer", String(timer));
+  }
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest ? event.target.closest("button[data-copy]") : null;
+    if (!button) return;
+    var target = document.getElementById(button.getAttribute("data-copy"));
+    if (!target) return;
+    var text = target.textContent || "";
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { flash(button); }, function () {
+        if (fallbackCopy(text)) flash(button);
+      });
+    } else if (fallbackCopy(text)) {
+      flash(button);
+    }
+  });
+})();
+</script>
+</body>
+</html>

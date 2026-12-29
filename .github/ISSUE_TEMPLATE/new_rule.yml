@@ -1,0 +1,68 @@
+name: New rule proposal
+description: Propose a new check for mcpcheck to catch a real problem in MCP servers.
+title: "rule: "
+labels: ["rule", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Rules inspect only the **declarations** a server exposes (server info, capabilities, instructions, tools, resources, prompts). They never execute tools, read resources, or fetch prompts.
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      description: Which category fits best? (IDs use MCP1xx protocol, MCP2xx schema, MCP3xx safety, MCP4xx docs.)
+      options:
+        - Protocol & lifecycle (MCP1xx)
+        - Tool schema & documentation (MCP2xx)
+        - Safety & security (MCP3xx)
+        - Docs, resources & prompts (MCP4xx)
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Proposed severity
+      options:
+        - error (−10 points) — breaks clients or clearly harms users
+        - warn (−4 points) — likely to cause problems or bad model behavior
+        - info (−1 point) — advisory / best practice
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What should the rule catch?
+      description: Describe the bad pattern and why it matters for the model, the user, or the client.
+      placeholder: "Tools that ... can cause ..."
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example declaration that should trigger it
+      description: A minimal JSON/TypeScript fragment from a tool, resource, prompt, or server info.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: false-positives
+    attributes:
+      label: Clean examples that must NOT trigger it
+      description: Valid servers or declarations that could look similar — this helps avoid false positives.
+      render: json
+  - type: textarea
+    id: fix
+    attributes:
+      label: Suggested fix message
+      description: What should the report tell the server author to do?
+      placeholder: "Add ... to ..."
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: The rule can be evaluated from declarations alone, deterministically, with no network calls.
+          required: true
+        - label: I searched existing rules and issues and this is not already covered.
+          required: true

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Read the documentation
+    url: https://github.com/Umang-347/mcpcheck#readme
+    about: Usage, config files, multi-server audits, the GitHub Action, and the programmatic API.
+  - name: Rule reference
+    url: https://github.com/Umang-347/mcpcheck/blob/main/docs/rules.md
+    about: Every rule, its severity, what it checks, and how to fix it.
+  - name: Report a security vulnerability
+    url: https://github.com/Umang-347/mcpcheck/blob/main/SECURITY.md
+    about: Please report vulnerabilities privately by email, not as a public issue.

@@ -441,8 +441,8 @@ npx -y mcpcheck examples/flawed-server.mjs
           <h3><span class="step-num" aria-hidden="true">3</span> Gate pull requests</h3>
           <div class="code">
             <div class="code-head"><span class="code-title">.github/workflows/mcpcheck.yml</span><button class="copy" type="button" data-copy="code-action">Copy</button></div>
-<pre id="code-action"><code><span class="k">-</span> <span class="f">uses</span>: <span class="g">actions/checkout@v4</span>
-<span class="k">-</span> <span class="f">uses</span>: <span class="g">actions/setup-node@v4</span>
+<pre id="code-action"><code><span class="k">-</span> <span class="f">uses</span>: <span class="g">actions/checkout@v5</span>
+<span class="k">-</span> <span class="f">uses</span>: <span class="g">actions/setup-node@v5</span>
   <span class="f">with</span>:
     <span class="f">node-version</span>: <span class="s">22</span>
 <span class="k">-</span> <span class="f">run</span>: <span class="s">npm ci &amp;&amp; npm run build</span>

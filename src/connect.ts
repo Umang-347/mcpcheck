@@ -92,12 +92,16 @@ function tokenizeTarget(args: string[], target?: string): string[] {
   } else {
     const raw = (target ?? "").trim();
     if (!raw) throw new ConnectionError("No server command or URL provided");
-    const single = args.length === 1 || !!target;
-    tokens = single && !looksLikeUrl(raw) && /\s/.test(raw) && !existsSync(raw) ? splitCommand(raw) : [raw];
+    tokens = [raw];
   }
-  // A quoted command arrives as one argument containing spaces: split it unless it is a real file.
-  if (tokens.length === 1 && !looksLikeUrl(tokens[0]!) && /\s/.test(tokens[0]!) && !existsSync(tokens[0]!)) {
-    tokens = splitCommand(tokens[0]!);
+  // A command line arrives as one string when it comes from `target` or from a single
+  // quoted CLI argument. Split it on whitespace and strip quotes unless it names a real
+  // file (paths with spaces are valid as-is).
+  if (tokens.length === 1 && !looksLikeUrl(tokens[0]!)) {
+    const raw = tokens[0]!;
+    if ((/\s/.test(raw) || /["']/.test(raw)) && !existsSync(raw)) {
+      tokens = splitCommand(raw);
+    }
   }
   if (tokens.length === 0) throw new ConnectionError("No server command or URL provided");
   return tokens;
